@@ -34,25 +34,25 @@ def inventory():
 def measure(url):
     with urlopen(Request(url,headers={'Range':f'bytes=0-{SIZE-1}'}),timeout=12) as r:
         if r.status!=206 or not r.headers.get('Content-Range','').startswith(f'bytes 0-{SIZE-1}/'):
-            raise ValueError('服务器没有返回指定分段')
+            raise ValueError('Server did not return the requested range')
         first=r.read(1)
         start=time.monotonic()
         body=first+r.read(SIZE-1)
         elapsed=time.monotonic()-start
         if len(body)!=SIZE or not body.startswith(b'SIMPLE  ='):
-            raise ValueError('FITS 样本不完整')
+            raise ValueError('Incomplete FITS sample')
         return round(1/elapsed,3)
 
 
 if __name__=='__main__':
     groups=inventory()
     if not groups:
-        raise SystemExit('未找到符合时间条件的同波段组')
-    print('ZTF 792 / CCD01 Q1，同一 UTC 日及滤镜，至少 6 幅、跨度至少 27 分钟')
-    print(len(groups),'组，合计',sum(g['count'] for g in groups),'幅。只核对目录，不代表已经盲搜。')
+        raise SystemExit('No same-band groups meet the time criteria')
+    print('ZTF 792 / CCD01 Q1, same UTC day and filter, at least 6 images spanning at least 27 min')
+    print(len(groups),'groups with',sum(g['count'] for g in groups),'images. Catalog check only. No search performed.')
     TEMP.mkdir(parents=True,exist_ok=True)
     out=TEMP/'ztf792-c01-q1.json'
     out.write_text(json.dumps(groups,indent=2))
     best=groups[0]
-    print(best['utc_band'],best['count'],'幅，跨度',best['minutes'],'分钟')
-    print('国内镜像 1 MiB 样本',measure(best['urls'][0]),'MiB/s')
+    print(best['utc_band'],best['count'],'images over',best['minutes'],'min')
+    print('China mirror 1 MiB sample',measure(best['urls'][0]),'MiB/s')

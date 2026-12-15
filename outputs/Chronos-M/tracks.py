@@ -36,7 +36,7 @@ def pack(ids,dest,ref):
         times.append(t)
     times=np.array(times)
     if ref is None:ref=round(float(np.mean(times)),6)
-    if not np.all(np.diff(times)>0):raise ValueError("曝光时刻重复或逆序，请核对图像")
+    if not np.all(np.diff(times)>0):raise ValueError("Duplicate or unordered timestamps. Check images")
     hours=24*(times-ref)
     trees=[cKDTree(frame[:,:2]) for frame in frames]
     with dest.open('wb') as stream:
@@ -94,7 +94,7 @@ def link(key,ids,report,stop):
     ref=None
     frames,times,hours,ref,inventory=pack(ids,sky,ref)
     stripe=external(ids[0]) and station(ids[0])=='645'
-    if stripe and (len(ids)!=5 or {product(e)['band'] for e in ids}!=set('ugriz')):raise ValueError('SDSS 扫描缺少波段')
+    if stripe and (len(ids)!=5 or {product(e)['band'] for e in ids}!=set('ugriz')):raise ValueError('SDSS Scan missing a band')
     total=1 if stripe else (len(ids)-5)*(len(ids)-4)//2
     count=0
     with subprocess.Popen([str(compile_engine()),str(sky),str(hits)]+(['stripe82'] if stripe else []),stdout=subprocess.PIPE,text=True) as proc:
@@ -119,10 +119,10 @@ def classify(record):
         if external(record['ids'][0]):
             e=record['ids'][0]
             if any(product(i).get('combined',1)>1 or not product(i).get('orbit_safe',True) for i in record['ids']):
-                for row in passed:row.update(status='ambiguous',nearest='时段内叠加图像，需核对单次曝光',distance_as=None,velocity_delta=None)
+                for row in passed:row.update(status='ambiguous',nearest='Short coadd. Check individual exposures',distance_as=None,velocity_delta=None)
             elif station(e)=='C51':
                 # No reliable spacecraft parallax in a ground-based catalogue lookup.
-                for row in passed:row.update(status='ambiguous',nearest='航天器观测待核验',distance_as=None,velocity_delta=None)
+                for row in passed:row.update(status='ambiguous',nearest='Spacecraft observation needs review',distance_as=None,velocity_delta=None)
             else:identify(passed,record['ref_mjd'],False,field_frame(e)[0],station(e))
         else:identify(passed,record['ref_mjd'],ztf(record['ids'][0]))
     record['finished']=now()

@@ -13,6 +13,6 @@ fi
 if curl -fsS --max-time 3 "$address/api/status" >/dev/null 2>&1; then
   open "$address"
 else
-  echo "服务启动失败，请查看 work/chronos-m/server.log"
+  echo "Server failed to start. See work/chronos-m/server.log"
   exit 1
 fi

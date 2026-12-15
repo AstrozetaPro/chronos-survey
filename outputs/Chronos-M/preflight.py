@@ -73,14 +73,14 @@ def measure(health,normal,floor,check,progress,previous=None):
     def publish():
         save(REPORT,{**profile,'lines':[{k:v for k,v in r.items() if k!='samples'} for r in rows]})
     if jobs:
-        progress(0,len(jobs),'正在测试各档案的真实图像')
+        progress(0,len(jobs),'Sampling real archive images')
         publish()
         with ThreadPoolExecutor(3) as pool:
             work={pool.submit(probe,row,normal,floor,check):row for row in jobs}
             for i,f in enumerate(as_completed(work),1):
                 check()
                 r=work[f];r.update(f.result())
-                progress(i,len(jobs),r['name']+' · '+(str(round(r['speed']/1024))+' KiB/s' if r['speed'] else '未取得有效样本'))
+                progress(i,len(jobs),r['name']+' · '+(str(round(r['speed']/1024))+' KiB/s' if r['speed'] else 'No valid sample'))
                 publish()
     profile['complete']=True
     health.bench={r['name']+'@'+r['host']:r for r in rows if r['count']}

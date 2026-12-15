@@ -71,7 +71,7 @@ def generate(tr,providers=None):
             loc=priority.from_track(tr,stations,observers(epochs,site))
             models.append(dict(priority.predictions(tr,epochs,loc)))
         ordered=sorted(models[0])
-        if len(ordered)<2:raise ValueError('没有满足短弧约束的试算轨道')
+        if len(ordered)<2:raise ValueError('No trial orbit fits this short arc')
         for a,b in zip(ordered,ordered[1:]):
             start=np.concatenate([m[a] for m in models])
             end=np.concatenate([m[b] for m in models])
@@ -103,7 +103,7 @@ def plan(check=lambda:None,report=lambda x:None):
         marker='sources_v1:'+name
         incremental=existing.get(name)==sig
         if incremental and extensions.get(marker)==sig:continue
-        if changes%10==0:report(f'计算候选前后夜覆盖范围 · {name}')
+        if changes%10==0:report(f'Predicting coverage before and after the candidate observations · {name}')
         try:cells=generate(tr,NEW_SITES) if incremental else generate(tr)
         except ValueError as exc:
             report(f'{name} · {exc}')

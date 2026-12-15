@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir='work/chronos-m') as tmp:
             assert resp.status==200
             return json.loads(data) if url.startswith('/api/') else data.decode()
         try:
-            assert '盲搜工作台' in read('/')
+            assert 'Search dashboard' in read('/')
             assert read('/api/summary')['batches']==[]
             status=read('/api/status')
             assert status['phase']=='idle' and not status['live']

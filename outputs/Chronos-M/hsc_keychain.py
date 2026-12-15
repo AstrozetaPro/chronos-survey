@@ -22,19 +22,19 @@ def backend():
     return sec,cf
 
 def access(action,credentials=None):
-    if action not in ('save','read','forget'):raise ValueError('未知操作')
+    if action not in ('save','read','forget'):raise ValueError('Unknown action')
     sec,cf=backend()
     key=(None,len(SERVICE),SERVICE,len(ACCOUNT),ACCOUNT)
     length,data,item=C.c_uint32(),C.c_void_p(),C.c_void_p()
     def ok(code):
-        if code:raise OSError('钥匙串操作失败，系统状态码 '+str(code))
+        if code:raise OSError('Keychain error. System status '+str(code))
     try:
         args=(C.byref(length),C.byref(data)) if action=='read' else (None,None)
         code=sec.SecKeychainFindGenericPassword(*key,*args,C.byref(item))
         if code!=MISSING:ok(code)
         if action=='save':
             user,pwd=credentials
-            if not user or not pwd:raise ValueError('账号与密码不能为空')
+            if not user or not pwd:raise ValueError('Username and password are required')
             blob=json.dumps([user,pwd]).encode('utf-8')
             if code==MISSING:ok(sec.SecKeychainAddGenericPassword(*key,len(blob),blob,None))
             else:ok(sec.SecKeychainItemModifyAttributesAndData(item,None,len(blob),blob))
@@ -42,7 +42,7 @@ def access(action,credentials=None):
             if action=='forget':ok(sec.SecKeychainItemDelete(item))
             else:
                 user,pwd=json.loads(C.string_at(data,length.value))
-                if not all(isinstance(v,str) and v for v in (user,pwd)):raise ValueError('钥匙串内容无效')
+                if not all(isinstance(v,str) and v for v in (user,pwd)):raise ValueError('Invalid Keychain entry')
                 return user,pwd
     finally:
         if data.value:sec.SecKeychainItemFreeContent(None,data)
@@ -50,25 +50,25 @@ def access(action,credentials=None):
 
 def setup():
     if not sys.stdin.isatty():return
-    print('Chronos-M · HSC 账号管理（仅操作本机 macOS 钥匙串，不联网、不启动下载）')
-    print('以后勾选 HSC 并启动，确认天区后会使用此账号。系统可能会询问是否允许访问钥匙串。')
-    choice=input('1 保存或更新账号    2 移除已存账号    回车退出   ').strip()
+    print('Chronos-M · HSC account settings (local macOS Keychain only. No network access or downloads)')
+    print('Select HSC and start a run to use this account. macOS may ask for Keychain access.')
+    choice=input('1 Save or update account    2 Remove saved account    Press Enter to exit   ').strip()
     if choice=='1':
-        user=input('HSC 用户名 ').strip()
+        user=input('HSC username ').strip()
         if not user:return
-        pwd=getpass.getpass('HSC 密码（输入时不显示） ')
+        pwd=getpass.getpass('HSC password (hidden) ')
         if not pwd:return
-        if pwd!=getpass.getpass('请再次输入密码 '):
-            print('两次输入不同，未保存。')
+        if pwd!=getpass.getpass('Re-enter password '):
+            print('Passwords differ. Nothing saved.')
             return
         access('save',(user,pwd))
-        print('已存入本机钥匙串。账号有效性会在下次请求 HSC 时验证。')
-    elif choice=='2' and input('确认移除本程序保存的 HSC 账号？[y/N] ').lower()=='y':
+        print('Saved to Keychain. Credentials will be checked on the next HSC request.')
+    elif choice=='2' and input('Remove the saved HSC Account?[y/N] ').lower()=='y':
         access('forget')
-        print('本程序的 HSC 账号已清除。')
+        print('The saved HSC account was removed.')
 
 if __name__=='__main__':
     try:setup()
-    except (KeyboardInterrupt,EOFError):print('已取消。')
-    except OSError as exc:print('无法操作钥匙串。',exc)
-    except Exception:print('操作未完成，请检查本机钥匙串。')
+    except (KeyboardInterrupt,EOFError):print('Canceled.')
+    except OSError as exc:print('Keychain unavailable.',exc)
+    except Exception:print('Could not finish. Check the local Keychain.')

@@ -1,12 +1,16 @@
-# Chronos Survey
+# Chronos Survey 1.0
 
-在自己的电脑上，从历史巡天曝光中寻找移动天体。Chronos-M 工作台把同一片天区的多次观测分组，在图像中提取点源、连接短轨迹，再查询已知天体。对值得复查的候选，程序会搜索发现时间前后的曝光，同时保留独立盲搜任务。
+**Chronos automatically finds and downloads survey images to search for moving objects.** Start a run in the local dashboard and Chronos queries public archives, groups exposures by sky position and time, downloads eligible images, and links detections into short tracks. It checks known objects with [SkyBoT](https://ssp.imcce.fr/webservices/skybot/) and looks for additional observations on earlier and later nights.
 
-**实验性科研工具 · v0.1.0**　中文界面，Python + C++17，本机运行。无需 GPT、OpenAI API 或付费推理服务。此版本以 macOS 为测试平台。
+[Download version 1.0](https://github.com/AstrozetaPro/chronos-survey/releases/download/v1.0/chronos-survey-v1.0.zip) · [Release notes](https://github.com/AstrozetaPro/chronos-survey/releases/tag/v1.0) · [MIT license](LICENSE)
 
-## 快速开始
+The search runs locally in Python and C++17. It needs no GPT account, API key or cloud compute subscription. Public sources work without manually collecting image links. Subaru HSC is optional and requires an account.
 
-准备 Python 3.9–3.12（实测 3.9）、带 RTree 的 SQLite、curl 和 clang++。macOS 缺少编译器时可运行 `xcode-select --install`。把项目解压到有写权限的目录，在该目录打开终端。
+## Quick start on macOS
+
+Use Python 3.9–3.12, SQLite with RTree support, curl and clang++. Version 1.0 was tested on macOS with Python 3.9. Install the Apple command line tools with `xcode-select --install` if clang++ is missing. The worker uses POSIX file locks. Native Windows support has not been tested.
+
+Extract the ZIP into a writable folder. Open Terminal in the folder containing this README and run
 
 ```sh
 python3 -m venv work/env
@@ -14,46 +18,84 @@ work/env/bin/python -m pip install -r requirements.txt
 work/env/bin/python -B outputs/Chronos-M/server.py
 ```
 
-打开 [本地工作台](http://127.0.0.1:18736)。完成依赖安装后，macOS 也可双击 `启动巡天.command` 在后台启动服务。请只在可信的本机环境使用，不要将端口转发到公网。
+Open the [local dashboard](http://127.0.0.1:18736). After setup, you can also double-click `Launch-Chronos.command` on macOS to start the server in the background.
 
-1. 首次启动会建立本地索引，预置 ZTF 792 天区的 15 组、191 个公开产品编号。程序处于等待状态，不会主动下载巡天图像。
-2. 建议先选「运行 1 组」。仅测速也会读取少量远程数据。启动后会测速、检索新天区并更新队列。组数限制按完成组数计算，失败或速度不足时可能尝试多组。
-3. 盲搜和追踪使用不同速度门槛。多次失败的线路本轮会暂缓。慢速高价值组可在「待确认」手动放行。若完成 0 组，请查看线路测速、暂缓、失败和剩余磁盘空间。
-4. 暂停时请等待当前步骤保存进度。关闭网页不会停止后台工作进程。若需停止前台服务，先在页面暂停并确认任务已停，再回到启动服务的终端按 Ctrl+C。
+1. **Check free space.** Keep 15 GiB free in addition to room for the current group and temporary files. A group may require several GiB.
+2. **Choose Run 1 group** for a first search. A fresh installation displays 191 ZTF exposure IDs in 15 groups. Opening the dashboard builds the local index without downloading science images.
+3. **Click Start search.** Chronos tests available routes, explores additional fields, downloads eligible groups and starts processing. The limit counts completed groups. Skipped or failed groups can cause additional attempts.
+4. **Review the results.** Open Candidates and matches to inspect tracks and Cross-night links to compare nights. The Exposure index lets you check a position and date offline.
+5. **Pause before quitting.** Wait for the worker to save its progress. Closing the browser tab leaves the worker running. For a foreground server, press Ctrl+C in Terminal after the worker stops.
 
-## 需要多少空间
+The server listens on the loopback interface. Keep it on a trusted local machine and do not forward the port to the internet.
 
-启动下载前至少预留 **15 GiB**，另需本组曝光和中间文件的空间。单组数据可能达到数 GiB，请留意流量和磁盘用量。程序按组处理并清理符合条件的原图，保留候选资料、索引和部分续传文件。请使用独立的项目目录，勿将个人观测原件放入自动管理的目录。
+## Why test download speeds?
 
-| 相对路径 | 内容 |
+**Speed tests help keep network throughput from becoming the bottleneck in a search.** A slow image transfer can leave the processor idle while faster archives have useful observations ready. Chronos samples real image data on indexed routes, tries available mirrors, and monitors sustained throughput during downloads. It selects work by scientific priority and measured speed, regardless of where a server is located.
+
+| Dashboard setting | Default | When it applies |
+| --- | --- | --- |
+| Standard minimum | 1 MiB/s | Routine blind searches |
+| Priority minimum | 64 KiB/s | Potential candidate recovery and selected deep-field groups |
+| Test speeds | On demand | Transfers small samples and previews scheduling without processing a group |
+
+An exposure that could extend a candidate track qualifies for priority even when it is the only useful image that night. Independent priority searches have stricter criteria, including at least 12 images spanning at least 90 minutes, a median exposure of at least 300 seconds and adjacent-night coverage in an eligible deep field.
+
+Repeated failures defer affected routes for the run. Very slow or unavailable priority jobs can be approved individually after switching networks. A manual override bypasses the speed threshold for that group. If a run finishes with zero groups, check **Speed tests and sources**, **Priority holds**, **Run log** and free space. A route without an indexed sample cannot be benchmarked yet.
+
+## Automatic downloads by archive
+
+Chronos builds a local exposure index from archive queries. Depending on the product, it requests a full frame, a detector image or a sky cutout. It checks FITS files before processing and supports partial downloads where the server accepts byte ranges.
+
+| Archive or service | Products the software can request | Access and limits |
+| --- | --- | --- |
+| IRSA and the [China-VO mirror](https://casdc.china-vo.org/mirror/ZTF-images-field-792/) | ZTF science quadrants | Automatic. The bundled IDs cover field 792, CCD 01, quadrant 1. Catalog queries extend coverage. |
+| STScI | Pan-STARRS1 warp cutouts | Automatic for matching warp records |
+| NOIRLab Astro Data Lab | DECam, Mosaic, Mosaic II, Mosaic3, 90Prime and NEWFIRM cutouts | Automatic for supported calibrated image products |
+| IRSA | PTF, iPTF, WISE, NEOWISE-R, 2MASS, 2MASS 6X and calibration images | Automatic. Spacecraft observations and coadds need additional review. |
+| SkyMapper | DR4 FITS cutouts | Automatic for supported public records |
+| CADC | CFHT MegaCam and WIRCam mosaics | Automatic for supported detector layouts |
+| SDSS | DR17 wide fields and Stripe 82 frames | Automatic. The linker handles five-band drift scans separately. |
+| ESO | VISTA, VST, VIMOS, HAWK-I and SOFI cutouts | Automatic for eligible products. Check combined exposures against the original observations. |
+| Subaru HSC-SSP | PDR3 single-visit warps | Opt in with your own credentials. A Keychain preset can retrieve COSMOS images automatically. Terminal mode asks for a field and band. |
+
+The table describes implemented download paths. Archive availability, field coverage, access policies and response formats vary. A catalog hit may lack usable pixels or enough neighboring observations for a blind search. Chronos queries a limited set of fields each run and retains the index for later runs.
+
+**Release checks.** Live catalog queries returned usable records for Pan-STARRS1, NOIRLab, ZTF, SkyMapper, PTF, WISE, SDSS wide fields, VST, additional ESO cameras, 2MASS and CFHT MegaCam. MegaCam needed a retry. WIRCam timed out and VISTA queries returned errors or no eligible records. The download tests used simulated HTTP responses and synthetic FITS files. Full live image retrieval from every service remains unverified.
+
+### Optional HSC access
+
+Use `SetHSCAccount.command` to save or remove your account in macOS Keychain. Select **Include HSC**, choose a band or Terminal mode, then click **Start search**. The Terminal helper alone does not start an archive request. HSC access is checked when requesting images.
+
+## How the search works
+
+Chronos usually requires six or more exposures spanning at least 27 minutes. It extracts sources, rejects stationary detections, fits short tracks and checks catalog matches. The standard linker accepts apparent rates of 0.7–95 arcseconds per hour. SDSS five-band scans use a separate 60–180 arcseconds per hour filter.
+
+Candidates trigger searches for matching exposures before and after the detection window. When additional measurements pass the checks, Chronos updates the predicted positions and searches again. When both queues have eligible work, the scheduler aims for two independent blind searches per follow-up.
+
+**A candidate is a lead.** Check the pixels, timestamps, astrometry, background sources, detector artifacts and current ephemerides. Require independent observations before claiming a discovery. Short arcs can admit many orbits, and the search can miss very slow, very fast, faint or diffuse objects.
+
+## Local data and privacy
+
+The worker processes one group at a time. It can retain interrupted groups, measurements, source catalogs and candidate cutouts. Eligible originals are removed after processing and verification. Keep personal observations outside these managed directories.
+
+| Path | Contents |
 | --- | --- |
-| `outputs/Chronos-M/data/` | 曝光索引、巡天缓存和图像 |
-| `outputs/Chronos-M/results/` | 分组结果与摘要 |
-| `outputs/Chronos-M/review.json` | 待复核轨迹及位置测量 |
-| `outputs/Chronos-M/extended-arcs.json` | 有新增证据时保存延伸记录 |
-| `work/chronos-m/` | 运行状态、断点、日志、编译产物 |
+| `outputs/Chronos-M/data/` | Exposure index, archive metadata and images |
+| `outputs/Chronos-M/results/` | Group results and summaries |
+| `outputs/Chronos-M/review.json` | Candidate measurements for review |
+| `outputs/Chronos-M/extended-arcs.json` | Extended tracks when new evidence is accepted |
+| `work/chronos-m/` | Logs, checkpoints, temporary downloads and compiled linker |
 
-## 数据与科学边界
+Archive queries can disclose sky positions, times and exposure IDs to data providers. Remove credentials, private paths and unpublished candidate information before sharing logs. When upgrading from an earlier version, extract 1.0 into a fresh directory and keep previous research results separately.
 
-代码包含 ZTF、Pan-STARRS1、CFHT、DECam、Mosaic、SDSS、VISTA、VST、2MASS 等档案的查询或图像适配。每轮按预算检索部分天区，测速覆盖当前已索引且有可用样本的线路。不同档案的公开范围、取图方式和可用性不同，接口变动可能导致部分数据源不可用。
-
-- 预置编号来自 [国家天文科学数据中心 ZTF 公开镜像](https://casdc.china-vo.org/mirror/ZTF-images-field-792/)。包内不含原始曝光。已知移动天体匹配使用 [SkyBoT](https://ssp.imcce.fr/webservices/skybot/)。使用图像、目录或发表成果时，请分别遵守数据提供方的访问、引用和致谢要求。
-- Subaru HSC-SSP 需要使用者自己的授权账号。默认关闭，可选本次终端输入，或在 macOS 通过 `设置HSC账号.command` 保存到系统钥匙串或移除。提交问题时请先检查日志和截图，避免泄露凭据、私人路径和未发表候选。
-- 运行时会向相关档案发送天区、时间窗、曝光编号等查询。短弧外推有较大不确定性。未匹配已知目标、跨夜关联或拟合残差较小，均不足以确认新发现。请检查原图、坏像素、拖线、背景污染、测时和天体测量，并用独立观测与最新星历复核。
-- 首版未验证 Windows 原生环境。程序依赖 POSIX 文件锁，HSC 钥匙串及双击脚本依赖 macOS。
-
-## 离线测试
+## Offline tests
 
 ```sh
 work/env/bin/python -B tests/run.py
 ```
 
-测试使用临时目录、本地回环 HTTP 服务、合成图像和离线样本。覆盖首次启动、C++ 编译、部分档案解析、暂停续传、慢速线路、失败隔离和存储保护。各巡天在线服务及真实候选识别率需要另行验证。
+Tests cover a clean dashboard startup, C++ compilation, synthetic moving-source recovery, catalog parsing, simulated PS1, PTF and ZTF downloads, FITS validation, retry and resume behavior, disk safeguards and failure isolation.
 
-## English
+## License and attribution
 
-Chronos Survey is an experimental local workbench for archival moving-object searches. It groups exposures, links detections, checks known objects and schedules follow-up searches on both sides of a short arc. No GPT API key is required. The UI is in Chinese. Use the three setup commands above on macOS, open localhost on port 18736 and choose one group (运行 1 组) for a first run. Survey downloads begin only on user action. Keep at least 15 GiB free in addition to working space. Candidates require independent validation. Respect each archive’s access and citation terms.
-
-## 许可 / License
-
-本项目代码和文档采用 [MIT License](LICENSE)。第三方巡天数据和服务遵循各自的使用条款。The MIT license covers this software and its documentation. Third-party data and services retain their own terms.
+The [MIT license](LICENSE) covers the software and documentation. The package contains public exposure identifiers and test fixtures. Survey images, catalogs and services remain subject to their providers’ access terms and acknowledgment requirements.

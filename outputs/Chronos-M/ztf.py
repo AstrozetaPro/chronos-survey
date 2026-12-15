@@ -10,7 +10,7 @@ def validate(hd,exp):
     if (hd[0].shape!=(3080,3072) or h['FIELDID']!=792 or h['CCDID']!=1 or h['QID']!=1
         or h['FILENAME']!=exp.split('_q1_')[0]+'.fits' or h['BITPIX']!=-32
         or not np.isfinite(h['OBSMJD']) or not 0<h['EXPTIME']<3600):
-        raise ValueError('ZTF 曝光、天区或象限不符')
+        raise ValueError('ZTF Exposure, field or quadrant mismatch')
     hd[0].section[-1:,-1:]
 
 def peaks(im,seeing):
@@ -23,7 +23,7 @@ def peaks(im,seeing):
     b=gaussian_filter(im,sigma)-gaussian_filter(im,5.)
     med=np.median(b[::4,::4])
     noise=1.4826*np.median(np.abs(b[::4,::4]-med))
-    if not np.isfinite(noise) or noise<=0:raise ValueError('图像背景噪声无效')
+    if not np.isfinite(noise) or noise<=0:raise ValueError('Invalid background noise')
     b=(b-med)/noise
     y,x=np.nonzero((b>4.5)&(b<250)&(b==maximum_filter(b,5)))
     use=(x>=5)&(y>=5)&(x<im.shape[1]-5)&(y<im.shape[0]-5)
@@ -49,11 +49,11 @@ def detect_ztf(exp,chip):
         w=WCS(h)
         mjd=float(h['OBSMJD'])+float(h['EXPTIME'])/172800.
         rms=3600*np.hypot(h['ASTRRMS1'],h['ASTRRMS2'])
-        if not w.has_celestial or not 0<rms<.45:raise ValueError('ZTF 图像坐标精度不足')
+        if not w.has_celestial or not 0<rms<.45:raise ValueError('ZTF Insufficient astrometric precision')
         xy,snr,masked=peaks(hd[0].data.astype('f4'),float(h['SEEING']))
         sky=(w.all_pix2world(xy,0)-ZCENTER)*ZSCALE
         if len(xy)<20 or not np.isfinite(sky).all() or np.abs(sky).max()>=2399:
-            raise ValueError('ZTF 星源数量或天区坐标无效')
+            raise ValueError('ZTF Invalid source count or field coordinates')
         tmp=dst.with_suffix('.part')
         with tmp.open('wb') as f:
             np.savez(f,sources=np.c_[sky,snr,xy].astype('f4'),mjd=mjd,rms=rms,gaia=0,

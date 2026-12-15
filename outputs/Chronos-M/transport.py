@@ -14,7 +14,7 @@ def routes(e):
         r=product(e)
         if r.get('local_only'):return []
         urls=[r['url'],*r.get('alternates',[])]
-        if r['name']=='ZTF 792 镜像':urls.append(ir_url(r['obs']))
+        if r['name']=='ZTF 792 mirror':urls.append(ir_url(r['obs']))
         return list(dict.fromkeys(urls))
     if ztf(e):
         from check_ztf import BASE
@@ -23,28 +23,28 @@ def routes(e):
 def host(url):return urlparse(url).hostname
 def request(url,lo,hi):
     if host(url) not in ('dataportal.eso.org','data.sdss.org','api.skymapper.nci.org.au','casdc.china-vo.org','irsa.ipac.caltech.edu','ps1images.stsci.edu','datalab.noirlab.edu',
-                          'ws.cadc-ccda.hia-iha.nrc-cnrc.gc.ca'):raise Invalid('未知的档案地址')
+                          'ws.cadc-ccda.hia-iha.nrc-cnrc.gc.ca'):raise Invalid('Unknown archive host')
     try:
         return net.urlopen(net.Request(url,headers={'Range':f'bytes={lo}-{hi}','Accept-Encoding':'identity'}),timeout=38 if host(url) in ('dataportal.eso.org','data.sdss.org') else 12)
     except err.HTTPError as exc:
         if exc.code in (403,404,410,416):raise Invalid(f'HTTP {exc.code}') from exc
         raise ConnectionError(f'HTTP {exc.code}') from exc
-    except (err.URLError,OSError,HTTPException) as exc:raise ConnectionError('档案连接中断') from exc
+    except (err.URLError,OSError,HTTPException) as exc:raise ConnectionError('Archive connection interrupted') from exc
 
 def _read(read,amount):
     # Only the network read is retriable. Keep writes and disk guards outside.
     try:return read(amount)
-    except (socket.timeout,TimeoutError) as exc:raise ConnectionError('档案读取超时') from exc
-    except (OSError,HTTPException) as exc:raise ConnectionError('档案读取中断') from exc
+    except (socket.timeout,TimeoutError) as exc:raise ConnectionError('Archive read timed out') from exc
+    except (OSError,HTTPException) as exc:raise ConnectionError('Archive read interrupted') from exc
 
 def size_of(r,lo,hi):
     if r.status==206:
         m=re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)',r.headers.get('Content-Range',''))
-        if not m:raise Invalid('分段响应缺少范围')
+        if not m:raise Invalid('Missing Content-Range')
         a,b,total=map(int,m.groups())
-        if a!=lo or b!=min(hi,total-1) or b<a or total>650000000:raise Invalid('分段响应范围错误')
+        if a!=lo or b!=min(hi,total-1) or b<a or total>650000000:raise Invalid('Incorrect Content-Range')
         return total
-    if r.status!=200 or lo:raise Invalid('不支持此分段')
+    if r.status!=200 or lo:raise Invalid('Unsupported byte range')
     return int(r.headers.get('Content-Length') or 0)
 
 def fits_header(data):
@@ -70,7 +70,7 @@ def unpack(part,guard):
                 guard()
                 block=src.read(M)
                 if not block:break
-                if dst.tell()+len(block)>650000000:raise Invalid('解压超出容量限制')
+                if dst.tell()+len(block)>650000000:raise Invalid('Decompressed size exceeds limit')
                 dst.write(block)
         tmp.replace(part)
     finally:tmp.unlink(missing_ok=True)
@@ -91,17 +91,17 @@ def sample(url,n,check,unit=M):
                 piece=_read(r.read1,min(65536,unit-len(data)))
                 if not piece:break
                 data.extend(piece)
-                if time.monotonic()-start>12:raise Below('读取测速样本超时')
-            if not i and not fits_header(data):raise Invalid('档案未返回 FITS')
-            if len(data)<min(total-lo,unit) or not data:raise ConnectionError('测速样本不完整')
+                if time.monotonic()-start>12:raise Below('Speed sample timed out')
+            if not i and not fits_header(data):raise Invalid('Archive did not return FITS')
+            if len(data)<min(total-lo,unit) or not data:raise ConnectionError('Incomplete speed sample')
             return start,len(data),total,r.status
     try:
         with ThreadPoolExecutor(n) as pool:
             out=list(pool.map(part,range(n)))
-        if not out[0]:raise Invalid('无有效样本')
+        if not out[0]:raise Invalid('No valid sample')
         ranged=out[0][3]==206
         if not ranged:out=out[:1]
-        if any(not v or v[2]!=out[0][2] for v in out):raise Invalid('分段长度不一致')
+        if any(not v or v[2]!=out[0][2] for v in out):raise Invalid('Inconsistent range length')
         speed=sum(v[1] for v in out)/max(.001,time.monotonic()-min(v[0] for v in out))
         return dict(url=url,streams=n if ranged else 1,total=out[0][2],ranged=ranged,speed=speed)
     finally:cancel.set()
@@ -123,7 +123,7 @@ def select(e,minimum,check,report,health=None):
                 with request(url,0,2879) as r:
                     total=size_of(r,0,2879)
                     start=time.monotonic()
-                    if not fits_header(_read(r.read,2880)):raise Invalid('无 FITS 头')
+                    if not fits_header(_read(r.read,2880)):raise Invalid('No FITS header')
                     return dict(url=url,streams=2 if r.status==206 and total>4*M else 1,total=total,
                                 ranged=r.status==206,speed=2880/max(.001,time.monotonic()-start))
             except (ConnectionError,Invalid) as exc:
@@ -149,10 +149,10 @@ def select(e,minimum,check,report,health=None):
             if measured:health.failed(host(url),e,minimum,'slow')
             elif any(isinstance(x,(OSError,Below)) for x in problems):
                 health.failed(host(url),e,minimum,'offline')
-    if best is not None:raise Below(f"最佳 {best['streams']} 路合计 {best['speed']/1024:.0f} KiB/s，低于 {minimum:g} MiB/s")
-    if any(isinstance(x,Below) for x in failures):raise Below('读取测速样本超时')
+    if best is not None:raise Below(f"Best {best['streams']} streams combined {best['speed']/1024:.0f} KiB/s, below {minimum:g} MiB/s")
+    if any(isinstance(x,Below) for x in failures):raise Below('Speed sample timed out')
     if failures and all(isinstance(x,Invalid) for x in failures):raise failures[-1]
-    raise ConnectionError('暂时无法连接档案')
+    raise ConnectionError('Archive temporarily unreachable')
 
 def transfer(plan,part,minimum,check,report,window=20):
     url,total=plan['url'],plan['total']
@@ -188,28 +188,28 @@ def _stream(plan,part,start,minimum,check,report,window):
         nonlocal since,count,allbytes
         check()
         with lock:
-            if abort.is_set():raise ConnectionError('传输已取消')
+            if abort.is_set():raise ConnectionError('Transfer canceled')
             tick=time.monotonic()
             if since is None:since=tick
             allbytes+=amount
             count+=amount
-            if allbytes+start>650000000:raise Invalid('文件超过容量上限')
+            if allbytes+start>650000000:raise Invalid('File exceeds size limit')
             dt=tick-since
             if dt>=window:
                 speed=count/dt
                 report(speed)
                 if minimum and speed<minimum*M:
-                    raise Below(f'近 {window} 秒 {n} 路合计 {speed/1024:.0f} KiB/s，低于 {minimum:g} MiB/s')
+                    raise Below(f'Last {window} s {n} streams combined {speed/1024:.0f} KiB/s, below {minimum:g} MiB/s')
                 since=tick;count=0
     def piece(bounds):
         lo,hi=bounds
         try:
             with request(url,lo,hi) as r:
-                if r.status!=206 or size_of(r,lo,hi)!=total:raise Invalid('分段响应与测速不一致')
+                if r.status!=206 or size_of(r,lo,hi)!=total:raise Invalid('Range differs from speed sample')
                 b=bytearray()
                 while len(b)<hi-lo+1:
                     partdata=_read(r.read1,min(131072,hi-lo+1-len(b)))
-                    if not partdata:raise ConnectionError('分段提前结束')
+                    if not partdata:raise ConnectionError('Range ended early')
                     meter(len(partdata))
                     b.extend(partdata)
                 return b
@@ -237,11 +237,11 @@ def _stream(plan,part,start,minimum,check,report,window):
             finally:abort.set()
     else:
         with request(url,0,649999999) as r:
-            if r.status!=200:raise Invalid('文件响应格式改变')
+            if r.status!=200:raise Invalid('Response format changed')
             with part.open('wb') as f:
                 while True:
                     b=_read(r.read1,131072)
                     if not b:break
                     meter(len(b));f.write(b)
     size=part.stat().st_size
-    if not size or (total and size!=total):raise ConnectionError('文件长度不符')
+    if not size or (total and size!=total):raise ConnectionError('File length mismatch')

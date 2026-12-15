@@ -26,7 +26,7 @@ def catalog_rows():
     zids=set(load(DATA/'ztf792-all.json',[]))
     for g in load(SEEDS,[]):zids.update(g['ids'])
     for exp in sorted(zids):
-        if not re.fullmatch(r'ztf_\d{14}_000792_z[gr]_c01_o_q1_sciimg',exp):raise ValueError('无效 ZTF 编号')
+        if not re.fullmatch(r'ztf_\d{14}_000792_z[gr]_c01_o_q1_sciimg',exp):raise ValueError('Invalid ZTF ID')
         mjd=(datetime.strptime(exp[4:12],'%Y%m%d')-datetime(1858,11,17)).days+int(exp[12:18])/1e6
         rows[exp]=(mjd+15/86400,exp.split('_')[3][1],30,None)
     for e,r in archive()['rows'].items():
@@ -60,7 +60,7 @@ def ordinary(key,ids,jobs,meta):
     day=int(key.split('-')[0])
     nearby=[k for k in set(jobs)|set(LOCAL) if (label(k)==label(key) if external(ids[0]) else source(k)==source(key)) and abs(int(k.split('-')[0])-day)==1]
     if not nearby:return ''
-    return f'深场盲搜 · {len(ids)} 幅 · 跨 {minutes:.0f} 分钟 · 中位曝光 {exposure:.0f} 秒 · 有相邻夜观测'
+    return f'Deep-field search · {len(ids)} images · spanning {minutes:.0f} min · median exposure {exposure:.0f} s · adjacent night available'
 
 def inside(sky,poly):
     import numpy as np
@@ -154,7 +154,7 @@ def predictions(t,epochs,site,seeds=None):
 def spacecraft(e):
     import numpy as np
     with np.load(source_file(e,0)) as f:v=f['observer']
-    if v.shape!=(3,) or not .96<np.linalg.norm(v)<1.04:raise ValueError('航天器位置无效')
+    if v.shape!=(3,) or not .96<np.linalg.norm(v)<1.04:raise ValueError('Invalid spacecraft position')
     return v
 
 def stations(tracks):
@@ -226,7 +226,7 @@ def match(meta,tracks):
     hints=load(HINTS,{})
     for e in meta:
         for label in hints.get(str(e),[]):
-            if not isinstance(label,str) or not label.strip():raise ValueError('无效候选编号')
+            if not isinstance(label,str) or not label.strip():raise ValueError('Invalid candidate ID')
             matches[e][label]=dict(explicit=True)
     return matches
 
@@ -282,7 +282,7 @@ def build(jobs,force=False):
                 i not in focus.PAIRS,not any(m.get(i,{}).get('paired') for m in links.values()),i))
             primary={n:[physical(e) for e in ids if n in links.get(str(e),{})] for n in names if n in focus.PAIRS}
             prefix=' · '.join(primary)+' · ' if primary else ''
-            groups[key]=dict(kind='recovery',focus=primary,reason=prefix+f'候选追踪 · {len(links)} 幅可能覆盖 · {len(names)} 条候选轨迹',
+            groups[key]=dict(kind='recovery',focus=primary,reason=prefix+f'Candidate follow-up · {len(links)} images may cover {len(names)} candidate tracks',
                              candidates=names,exposures=links)
         else:
             reason=ordinary(key,ids,jobs,meta)
@@ -412,7 +412,7 @@ def assess(key,ids,check,override=None):
         evidence[name]=[pair for v in union.values() for pair in v]
     from refine import extend
     updates=extend(tracks,seeds,evidence,check)
-    out=dict(batch=key,extensions=updates,measurements=results,finished=now(),note='预测点附近 2 角秒的星源线索，未排除固定源和偶然匹配，不是确认观测。')
+    out=dict(batch=key,extensions=updates,measurements=results,finished=now(),note='Near prediction 2 arcsec from a source. Stationary sources and chance matches remain possible.')
     dest=ROOT/'followup'
     dest.mkdir(exist_ok=True)
     save(dest/(key+'.json'),out)

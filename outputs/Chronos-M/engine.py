@@ -39,7 +39,7 @@ def migrate(floor):
             del items[k]
     if released:
         save(HELD,items)
-        note('高价值门槛调整，重新测速 '+', '.join(released))
+        note('Priority threshold changed. Retesting '+', '.join(released))
     return released
 MIB=1024**2
 MINIMUM=1
@@ -71,14 +71,14 @@ def rate(speed):
 def probe(key,exp):
     check()
     def report(domain,n):
-        state('probing',key,f'{source(key)} · {domain} · {n} 路测速')
+        state('probing',key,f'{source(key)} · {domain} · {n} stream speed test')
     try:
         plan=transport.select(exp,threshold(key),check,report,health=HEALTH)
     except transport.Below as exc:raise SlowSource(str(exc)) from exc
-    except (HTTPException,TimeoutError,socket.timeout) as exc:raise ConnectionError('网络连接超时') from exc
+    except (HTTPException,TimeoutError,socket.timeout) as exc:raise ConnectionError('Connection timed out') from exc
     except transport.Invalid as exc:raise Unavailable(str(exc)) from exc
     inventory.event(exp,"probe",plan["speed"],transport.host(plan["url"]))
-    note(f"{exp} {transport.host(plan['url'])} {plan['streams']} 路测速通过，{rate(plan['speed'])}")
+    note(f"{exp} {transport.host(plan['url'])} {plan['streams']} streams passed the speed test, {rate(plan['speed'])}")
     return plan
 
 def transfer(key,exp,plan):
@@ -89,15 +89,15 @@ def transfer(key,exp,plan):
     resume=part.with_suffix('.resume.json')
     owner=part.with_suffix('.owner.json')
     if part.exists() and load(owner,{}).get('batch',key)!=key:
-        raise ArchiveFailure('已有其他组的下载断点，拒绝覆盖')
+        raise ArchiveFailure('Another group has a partial download. Keeping it intact')
     save(owner,dict(batch=key,part=part.name))
     original=part.stat().st_size if part.exists() else 0
     def guard():
         check()
         if shutil.disk_usage(DATA).free<RESERVE:raise DiskLimit()
     def report(speed):
-        state('download',key,'正在下载',transfers=[exp],streams=plan['streams'],
-              sample=f"{plan['streams']} 路 · {rate(speed)}"+(' · 手动放行' if key==MANUAL else ''))
+        state('download',key,'Downloading',transfers=[exp],streams=plan['streams'],
+              sample=f"{plan['streams']} streams · {rate(speed)}"+(' · Manual override' if key==MANUAL else ''))
     report(plan['speed'])
     try:
         transport.transfer(plan,part,threshold(key),guard,report,WINDOW)
@@ -110,7 +110,7 @@ def transfer(key,exp,plan):
         raise SlowSource(str(exc)) from exc
     except (TimeoutError,socket.timeout,HTTPException,ConnectionError) as exc:
         if HEALTH:HEALTH.failed(transport.host(plan['url']),exp,threshold(key),'offline')
-        raise ConnectionError('传输中断') from exc
+        raise ConnectionError('Transfer interrupted') from exc
     except transport.Invalid as exc:raise Unavailable(str(exc)) from exc
     try:
         transport.unpack(part,guard)
@@ -119,18 +119,18 @@ def transfer(key,exp,plan):
                 import imaging
                 imaging.validate(hd,exp)
                 info=hd[-1].fileinfo()
-                if part.stat().st_size<info['datLoc']+info['datSpan']:raise ValueError('图像截断')
+                if part.stat().st_size<info['datLoc']+info['datSpan']:raise ValueError('Truncated image')
             elif ztf(exp):
                 from ztf import validate
                 validate(hd,exp)
                 if part.stat().st_size < hd[0].fileinfo()['datLoc']+hd[0].fileinfo()['datSpan']:
-                    raise ValueError('ZTF 文件不完整')
+                    raise ValueError('Incomplete ZTF file')
             else:
                 if len(hd)!=37 or int(hd[1].header['EXPNUM'])!=exp:
-                    raise ValueError("曝光编号或 CCD 数量不符")
+                    raise ValueError("Exposure ID or CCD count mismatch")
                 for idx,h in enumerate(hd[1:]):
                     if h.name.lower()!=f'ccd{idx:02}' or h.shape!=(4644,2112):
-                        raise ValueError("CCD 尺寸不符")
+                        raise ValueError("CCD size mismatch")
                 hd[36].section[-1:,-1:]
     except (Pause,DiskLimit):raise
     except Exception as exc:
@@ -138,15 +138,15 @@ def transfer(key,exp,plan):
         # transport will stage a fresh copy without truncating this one on a
         # failed connection or a stop during the next attempt.
         save(resume,dict(validation_failed=True))
-        raise ConnectionError(f"{exp} 文件校验失败，已安排重新下载") from exc
-    if final.exists() or final.is_symlink():raise ArchiveFailure('目标文件已经存在，保留本地文件')
+        raise ConnectionError(f"{exp} File check failed. Download queued again") from exc
+    if final.exists() or final.is_symlink():raise ArchiveFailure('Destination already exists. Keeping local file')
     part.replace(final)
-    reason='手动放行' if key==MANUAL else ('高价值且获取困难' if threshold(key)<MINIMUM and plan['speed']<128*1024 else '')
+    reason='Manual override' if key==MANUAL else ('High priority, difficult to retrieve' if threshold(key)<MINIMUM and plan['speed']<128*1024 else '')
     storage.acquired(key,exp,final,reason)
     if HEALTH:HEALTH.success(transport.host(plan['url']),threshold(key),exp)
     resume.unlink(missing_ok=True)
     owner.unlink(missing_ok=True)
-    note(f"曝光 {exp} 下载完成，{final.stat().st_size/1e6:.1f} MB")
+    note(f"Exposure {exp} Download complete, {final.stat().st_size/1e6:.1f} MB")
 
 def download(key,ids):
     missing=[e for e in ids if not path_for(e).exists()]
@@ -154,7 +154,7 @@ def download(key,ids):
         free=shutil.disk_usage(DATA).free
         if free<=RESERVE:raise DiskLimit()
         if free<RESERVE+sum(map(estimate,missing)):
-            raise GroupTooLarge('当前可用空间不足以容纳整组，尝试更小的组')
+            raise GroupTooLarge('Insufficient space for this group. Trying a smaller group')
     for exp in missing:
         try:
             plan=probe(key,exp)
@@ -178,19 +178,19 @@ def perform(key,ids):
         download(key,ids)
         check()
         def report(exp,chip,errors):
-            state('detect',key,f'{source(key)} · {physical(exp)[:24]} · CCD {chip:02}' if external(exp) else f'ZTF 792 · CCD 01 象限 1 · {exp[4:18]}' if ztf(exp) else f'曝光 {exp}  ·  CCD {chip:02}',failed=len(errors))
-        state('detect',key,'正在提取星源与校准坐标')
+            state('detect',key,f'{source(key)} · {physical(exp)[:24]} · CCD {chip:02}' if external(exp) else f'ZTF 792 · CCD 01 quadrant 1 · {exp[4:18]}' if ztf(exp) else f'Exposure {exp}  ·  CCD {chip:02}',failed=len(errors))
+        state('detect',key,'Extracting sources and calibrating coordinates')
         errors=prepare(ids,report,STOP.exists)
         check()
         if errors:
-            note(f"{key} 有 {len(errors)} 块 CCD 需要重新配准")
+            note(f"{key} Found {len(errors)} CCD tiles requiring registration")
             errors=prepare(ids,report,STOP.exists)
             check()
             if errors:
                 save(WORK/(key+'.errors.json'),errors)
-                raise ValueError(f"{len(errors)} 块 CCD 未通过质检，已保存错误记录")
+                raise ValueError(f"{len(errors)} CCD tiles failed quality checks. See the error log")
         if ranking.index()['groups'].get(key,{}).get('kind')=='recovery':
-            state('follow',key,'按候选预测位置核对星源')
+            state('follow',key,'Checking detections near predicted positions')
             diagnostic=ranking.assess(key,ids,check)
             check()
             if '-follow' in key:
@@ -198,30 +198,30 @@ def perform(key,ids):
                 save(RESULT/(key+'.json'),record)
                 finish(record)
                 rebuild()
-                note(f"{key} 定向核查 {record['checks']} 项，{record['leads']} 项有邻近星源，尚未确认")
+                note(f"{key} Targeted check {record['checks']} checks, {record['leads']} nearby detections pending confirmation")
                 return
-        if '-follow' in key:raise ValueError('缺少追踪预测，不执行盲搜')
-        state('link',key,'正在合并同一天区的星源')
+        if '-follow' in key:raise ValueError('Missing follow-up predictions. Skipping blind search')
+        state('link',key,'Combining sources in the same field')
         def progress(i,total,trials):
-            state('link',key,f'已检验 {trials:,} 条轨迹假设',step=i,total=total)
+            state('link',key,f'Tested {trials:,} trial tracks',step=i,total=total)
         record=link(key,ids,progress,STOP.exists)
         check()
         if record is None:raise Pause()
         save(pending,record)
     check()
-    state('catalog',key,'正在剔除固定源并比对 SkyBoT')
+    state('catalog',key,'Removing stationary sources and checking SkyBoT')
     record=load(pending)
     try:
         classify(record)
     except (subprocess.CalledProcessError,UnicodeError) as exc:
-        raise ConnectionError("SkyBoT 暂时不可用") from exc
+        raise ConnectionError("SkyBoT temporarily unavailable") from exc
     except ValueError as exc:
         if 'SkyBoT' not in str(exc):raise
         raise ConnectionError(str(exc)) from exc
     finish(record)
     rebuild()
     pending.unlink(missing_ok=True)
-    note(f"{key} 已完成，检验 {record['tested']:,} 条轨迹假设")
+    note(f"{key} Completed. Tested {record['tested']:,} trial tracks")
 
 def run(limit,test_only=False,hsc=False):
     global HEALTH,ROUND
@@ -240,7 +240,7 @@ def run(limit,test_only=False,hsc=False):
         check()
         if shutil.disk_usage(DATA).free<RESERVE+1024**3:
             hsc_pending=False
-            hsc_status('deferred','HSC 导入临时空间不足，已跳过，保留 15 GiB 安全余量')
+            hsc_status('deferred','HSC Insufficient scratch space for import. Skipped to keep 15 GiB free')
             return False
         hsc_pending=False
         import hsc_access
@@ -252,7 +252,7 @@ def run(limit,test_only=False,hsc=False):
             if band:
                 presets=load(WORK/'hsc-presets.json',{})
                 if band in presets:
-                    hsc_status('finished',f'COSMOS {band} 已成功导入过，跳过重复请求。可改选波段或在终端指定其他天区。')
+                    hsc_status('finished',f'COSMOS {band} Already imported. Choose another band or select a field in Terminal.')
                     return True
                 result=hsc_access.workbench(MINIMUM,check,report,preset=band)
                 if (result['accepted'] or result.get('duplicates')) and not result['rejected']:
@@ -261,12 +261,12 @@ def run(limit,test_only=False,hsc=False):
             else:result=hsc_access.workbench(MINIMUM,check,report)
             added=sum(source(k)=='Subaru HSC' for k in set(archive()['jobs'])-before)
             reason=max(result.get('reasons') or {},key=result.get('reasons',{}).get,default='')
-            hsc_status('finished' if result['accepted'] or result.get('duplicates') else 'failed',f"新入库 {result['accepted']} 幅，重复 {result.get('duplicates',0)} 幅，排除 {result['rejected']} 幅，新增 {added} 组"+(' · '+reason if reason else ''))
+            hsc_status('finished' if result['accepted'] or result.get('duplicates') else 'failed',f"Imported {result['accepted']} images, duplicates {result.get('duplicates',0)} images, rejected {result['rejected']} images, added {added} groups"+(' · '+reason if reason else ''))
         except Pause:
-            hsc_status('deferred','取图已暂停，下次启动需重新勾选')
+            hsc_status('deferred','Download paused. Select HSC again on the next run')
             raise
         except Exception as exc:
-            hsc_status('failed','本轮未完成，其他来源继续 · '+str(exc)[:100])
+            hsc_status('failed','Incomplete this run. Continuing with other sources · '+str(exc)[:100])
         check()
         return True
     manual_deferred=MANUAL and MANUAL in load(route_health.REPORT,{}).get('deferred',[])
@@ -275,7 +275,7 @@ def run(limit,test_only=False,hsc=False):
     failures={}
     def failed(k,exc):
         failures[k]=str(exc)[:300]
-        note(f'{k} 本轮未完成，保留已有文件并继续其他组 · {failures[k]}')
+        note(f'{k} Incomplete. Keeping existing files and continuing with other groups · {failures[k]}')
         save(WORK/'round-errors.json',dict(time=now(),groups=failures))
     try:
         profile=None
@@ -284,51 +284,51 @@ def run(limit,test_only=False,hsc=False):
             if MANUAL or not ARCHIVE.exists():return
             def progress(i,n,msg):
                 state('preflight',detail=msg,step=i,total=n)
-                if i:note(f'启动测速 {i}/{n} · {msg}')
+                if i:note(f'Startup speed test {i}/{n} · {msg}')
             try:profile=preflight.measure(health,MINIMUM,min(MINIMUM,FLOOR/1024),check,progress,profile)
             except Pause:raise
             except Exception as exc:
                 if test_only:raise
-                note(f'全源测速异常，保留已有测速并逐组检查 · {exc}')
+                note(f'Speed test interrupted. Keeping results and checking each group · {exc}')
                 check()
         def discover(initial):
             def report(msg):
                 note(msg)
                 state('discover',detail=msg)
-            state('discover',detail='查询新天区及候选前后夜的档案')
+            state('discover',detail='Searching new fields and nights around candidate detections')
             try:strategy.refresh(check,report,initial)
             except Pause:raise
-            except Exception as exc:note(f'使用已缓存目录 · {exc}')
+            except Exception as exc:note(f'Using cached catalog · {exc}')
             check()
         benchmark()
         if not test_only:
             if shutil.disk_usage(DATA).free<=RESERVE:raise DiskLimit()
             save(WORK/'round-errors.json',dict(time=now(),groups={}))
             for k,msg in (storage.resume(check,lambda msg:state('archive',detail=msg)) or {}).items():
-                failed(k,'恢复归档失败 · '+msg)
+                failed(k,'Could not resume archiving · '+msg)
             if not MANUAL:
                 migrate(FLOOR)
                 if hsc_pending:
-                    hsc_status('waiting','已勾选，优先恢复达标断点，慢速或待确认组暂存')
+                    hsc_status('waiting','Selected. Eligible downloads resume first. Slow and held groups stay on disk')
                 discover(True)
                 benchmark()
         base=queue()
         try:jobs=schedule(base,refresh=True)
         except Exception as exc:
             if not ranking.index().get('groups'):raise
-            note(f'更新计划失败，按已有索引继续本轮 · {exc}')
+            note(f'Plan update failed. Continuing with the current index · {exc}')
             jobs=schedule(base)
         held=load(HELD,{})
         ready=[(k,v) for k,v in jobs.items() if not (RESULT/(k+'.summary.json')).exists()]
         if profile:
             items=[(0,k,v,0) for k,v in ready if k not in held]
             rates=preflight.plan(profile,health,items,threshold)
-            msg=f"启动测速完成 · {len(rates)} 组可执行，{len(items)-len(rates)} 组暂缓，{len(held)} 组待确认"
+            msg=f"Speed test complete · {len(rates)} groups ready, {len(items)-len(rates)} groups deferred, {len(held)} groups awaiting approval"
             note(msg)
             if test_only:
                 health.partition(items,threshold)
                 STOP.touch()
-                state('paused',detail='仅测速 · '+msg)
+                state('paused',detail='Speed test only · '+msg)
                 return
             jobs=strategy.ordered(jobs)
         if test_only:
@@ -344,22 +344,22 @@ def run(limit,test_only=False,hsc=False):
                 seen.add(endpoint)
                 try:
                     plan=probe(current,exp)
-                    msg=f"{plan['streams']} 路 {rate(plan['speed'])}，达标"
+                    msg=f"{plan['streams']} streams {rate(plan['speed'])}, passed"
                 except (ConnectionError,SlowSource,ValueError) as exc:msg=str(exc)
                 reports.append(name+' '+msg)
-                note('仅测速 · '+reports[-1])
+                note('Speed test only · '+reports[-1])
             STOP.touch()
-            msg=' / '.join(reports) or '没有待下载的曝光'
+            msg=' / '.join(reports) or 'No pending downloads'
             state('paused',detail=msg)
-            note('仅测速 · '+msg)
+            note('Speed test only · '+msg)
             return
         if MANUAL:
-            if MANUAL not in dict(ready) or not (MANUAL in held or (manual_deferred and MANUAL in ranking.index()['groups'])):raise ValueError('该组未在待确认列表中')
+            if MANUAL not in dict(ready) or not (MANUAL in held or (manual_deferred and MANUAL in ranking.index()['groups'])):raise ValueError('This group is not awaiting approval')
             ready=[(MANUAL,jobs[MANUAL])]
         else:
             ready=[(k,v) for k,v in ready if k not in held]
         ready.sort(key=lambda job: not ((WORK/(job[0]+'.pending.json')).exists() or all(path_for(e).exists() for e in job[1])))
-        note(f'单次手动放行 {MANUAL}' if MANUAL else f'自动队列共 {len(ready)} 组，完成上限 {limit or "不限"}')
+        note(f'One-time override {MANUAL}' if MANUAL else f'Automatic queue {len(ready)} groups. Completion limit {limit or "unlimited"}')
         slow=marked=finished=0
         skipped={}
         attempted=set()
@@ -386,11 +386,11 @@ def run(limit,test_only=False,hsc=False):
                     reason=priority_reason(k,group,jobs)
                     if k in unavailable:storage.park(k,unavailable[k])
                     if k in unavailable and reason:
-                        held[k]=dict(reason=reason,speed='连接失败 · '+unavailable[k],minimum=threshold(k),unavailable=True,time=now())
+                        held[k]=dict(reason=reason,speed='Connection failed · '+unavailable[k],minimum=threshold(k),unavailable=True,time=now())
                         marked+=1
                         slow+=1
                         deferred.discard(k)
-                        note(f'{k} 连接失败且线路已暂停，转手动确认')
+                        note(f'{k} Connection failed and route suspended. Awaiting approval')
                         save(HELD,held)
                 health.publish()
             update_counts()
@@ -409,7 +409,7 @@ def run(limit,test_only=False,hsc=False):
                         base=queue()
                         jobs=schedule(base,refresh=True)
                     except Exception as exc:
-                        note(f'HSC 更新队列失败，继续已有计划 · {exc}')
+                        note(f'HSC Queue update failed. Continuing with current plan · {exc}')
                         continue
                     scheduled={t[1] for t in todo}
                     for k,group in jobs.items():
@@ -430,7 +430,7 @@ def run(limit,test_only=False,hsc=False):
                     break
             if not usable:
                 conflicts={t[1] for t in todo}
-                note(f'有 {len(conflicts)} 组与保留的下载断点重叠，避免覆盖，暂缓到下轮')
+                note(f'{len(conflicts)} groups overlap saved downloads. Deferred to avoid overwriting files')
                 break
             if waiting:
                 index=min(waiting,key=lambda i:todo[i][0])
@@ -439,7 +439,7 @@ def run(limit,test_only=False,hsc=False):
             due,current,ids,attempt=todo.pop(index)
             attempted.add(current)
             if due>time.time():
-                state('retry',current,'等待重试',retry_at=due)
+                state('retry',current,'Waiting to retry',retry_at=due)
                 while time.time()<due:
                     check()
                     time.sleep(min(1,max(0,due-time.time())))
@@ -448,11 +448,11 @@ def run(limit,test_only=False,hsc=False):
                 if shutil.disk_usage(DATA).free<=RESERVE:raise DiskLimit()
                 perform(current,ids)
                 try:
-                    state('archive',current,'保存测量与候选切图')
+                    state('archive',current,'Saving measurements and candidate cutouts')
                     released,kept=storage.finalize(current,ids,check,lambda msg:state('archive',current,msg)) or (0,0)
-                    note(f'{current} 归档完成 · 释放 {released/MIB:.1f} MiB · 保护 {kept} 幅')
+                    note(f'{current} Archive complete · Freed {released/MIB:.1f} MiB · Protected {kept} images')
                 except (Pause,DiskLimit):raise
-                except Exception as exc:raise ArchiveFailure(f'归档未完成，停止清理 · {exc}') from exc
+                except Exception as exc:raise ArchiveFailure(f'Archive incomplete. Cleanup stopped · {exc}') from exc
                 unavailable.pop(current,None)
                 finished+=1
                 update_counts()
@@ -468,7 +468,7 @@ def run(limit,test_only=False,hsc=False):
                     save(HELD,held)
                     marked+=1
                 else:skipped[current]=dict(speed=str(exc),minimum=MINIMUM,time=now())
-                note(f'{current} {exc}，'+('已移至待确认 · '+reason if reason else '本轮跳过'))
+                note(f'{current} {exc}, '+('Moved to approval queue · '+reason if reason else 'Skipped this run'))
                 continue
             except (Pause,DiskLimit):raise
             except Exception as exc:
@@ -480,15 +480,15 @@ def run(limit,test_only=False,hsc=False):
                 if isinstance(exc,Unavailable):unavailable[current]=str(exc)
                 if attempt<retries:
                     delay=RETRY_BASE*2**attempt if network else 0
-                    note(f'{current} {exc}，排到队尾重试 {attempt+1}/{retries}')
+                    note(f'{current} {exc}, Queued at the end for retry {attempt+1}/{retries}')
                     todo.append((time.time()+delay,current,ids,attempt+1))
                 elif isinstance(exc,Unavailable) and priority_reason(current,ids,jobs):
                     reason=priority_reason(current,ids,jobs)
-                    held[current]=dict(reason=reason,speed='连接失败 · '+str(exc),minimum=threshold(current),unavailable=True,time=now())
+                    held[current]=dict(reason=reason,speed='Connection failed · '+str(exc),minimum=threshold(current),unavailable=True,time=now())
                     save(HELD,held)
                     marked+=1
                     slow+=1
-                    note(f'{current} 无法下载，已转手动确认')
+                    note(f'{current} Download unavailable. Awaiting approval')
                 else:
                     failed(current,exc)
                     if not network:traceback.print_exc()
@@ -496,11 +496,11 @@ def run(limit,test_only=False,hsc=False):
             # A completed batch is never retried for a catalogue refresh failure.
             try:
                 if ARCHIVE.exists() and not MANUAL:
-                    state('follow',current,'回查已有曝光的星源缓存')
+                    state('follow',current,'Checking cached detections from earlier exposures')
                     try:
-                        ranking.revisit(check,lambda k,n:state('follow',current,f'回查 {k} · {n} 条候选轨迹'))
+                        ranking.revisit(check,lambda k,n:state('follow',current,f'Rechecking {k} · {n} candidate tracks'))
                     except Pause:raise
-                    except Exception as exc:note(f'已缓存数据回查未完成，下轮重试 · {exc}')
+                    except Exception as exc:note(f'Cache check incomplete. Retrying next run · {exc}')
                 arc=ARCS.stat().st_mtime_ns if ARCS.exists() else 0
                 if (not MANUAL and ARCHIVE.exists() and arc==last_arc and finished%4 and todo):
                     import coverage_plan
@@ -510,7 +510,7 @@ def run(limit,test_only=False,hsc=False):
                     benchmark()
                     base=queue()
                     last_arc=arc
-                state('discover',detail='按实际曝光时刻和观测站重新匹配候选')
+                state('discover',detail='Updating matches using exposure times and observing sites')
                 jobs=schedule(base,refresh=True)
                 if not MANUAL:
                     # Refresh predictions immediately when new tracks appear in the results.
@@ -535,7 +535,7 @@ def run(limit,test_only=False,hsc=False):
                     vanished=scheduled-jobs.keys()
                     if vanished:
                         deferred.update(vanished)
-                        note(f'预测更新后 {len(vanished)} 组不再适用，计入暂缓')
+                        note(f'After the prediction update {len(vanished)} groups no longer apply. Deferred')
                         health.dirty=True
                     order={k:i for i,k in enumerate(jobs)}
                     todo=[(d,k,jobs[k],a) for d,k,_,a in todo if k in jobs]
@@ -546,7 +546,7 @@ def run(limit,test_only=False,hsc=False):
                         preflight.plan(profile,health,outstanding,threshold)
             except (Pause,DiskLimit):raise
             except Exception as exc:
-                note(f'{current} 已完成，更新索引异常，继续现有计划 · {exc}')
+                note(f'{current} Completed. Index update failed. Continuing with current plan · {exc}')
                 traceback.print_exc()
         check()
         update_counts()
@@ -554,44 +554,44 @@ def run(limit,test_only=False,hsc=False):
         outstanding=storage.active()
         if capacity_blocked:
             STOP.touch()
-            detail=f'已完成 {finished} 组。已达断点暂存上限，现有 {len(outstanding)} 组未完成。请重新测速续传或在待确认中放行已有组。'
+            detail=f'Completed {finished} groups. Partial download limit reached with {len(outstanding)} groups unfinished. Retest to resume or approve a held group.'
             state('blocked',detail=detail,blockedReasons={k:r['speed'] for k,r in skipped.items() if k in outstanding})
-            note('保护性暂停 · '+detail)
+            note('Paused to protect files · '+detail)
             return
-        detail=f'完成 {finished} 组，实测慢速或不可用 {slow} 组，其中 {marked} 组待确认'
+        detail=f'Completed {finished} groups. Slow or unavailable groups · {slow}. Awaiting approval · {marked}'
         if conflicts:
             deferred.update(conflicts)
             health.deferred.update(conflicts)
             health.publish()
             update_counts()
-        if deferred:detail+=f'。暂缓 {len(deferred)} 组，下次启动重评'
-        if failures:detail+=f'，失败 {len(failures)} 组，详见日志'
+        if deferred:detail+=f'. Deferred {len(deferred)} groups. Retesting next run'
+        if failures:detail+=f'. Failed groups · {len(failures)}. See the run log.'
         if slow or failures or deferred:STOP.touch()
         state('partial' if failures else 'slow' if slow or deferred else 'done',detail=detail)
         note(detail)
     except Pause:
-        state('paused',current,'已保存断点')
-        note('已暂停，保留完整曝光、下载断点及已处理 CCD')
+        state('paused',current,'Progress saved')
+        note('Paused. Kept complete images, partial downloads and processed CCD tiles')
     except DiskLimit:
-        state('disk',current,'剩余空间不足，已保留 15 GiB 安全余量')
-        note('磁盘空间不足，自动暂停')
+        state('disk',current,'Low disk space. Keep at least 15 GiB free.')
+        note('Low disk space. Paused automatically')
     except Exception as exc:
         state('failed',current,str(exc))
-        note(f'运行中止，{exc}')
+        note(f'Run interrupted, {exc}')
         traceback.print_exc()
     finally:
         if hsc_pending:
-            why='已达本轮组数上限' if limit and finished>=limit else '本轮在取图前停止或仍有中断组'
-            hsc_status('deferred','已勾选，'+why+'，未请求新图。下次启动需重新勾选。')
+            why='Group limit reached' if limit and finished>=limit else 'Run stopped before download or some groups remain incomplete'
+            hsc_status('deferred','Selected, '+why+', No new images requested. Select again next run.')
 
 if __name__=='__main__':
     with (WORK/'engine.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         FLOOR=load(POLICY,{}).get('floor',64)
-        if FLOOR not in FLOORS:raise ValueError('高价值门槛无效')
+        if FLOOR not in FLOORS:raise ValueError('Invalid priority speed threshold')
         MINIMUM=float(sys.argv[2]) if len(sys.argv)>2 else 1
-        if MINIMUM not in SPEEDS:raise ValueError('最低速度无效')
+        if MINIMUM not in SPEEDS:raise ValueError('Invalid minimum speed')
         MANUAL=sys.argv[4] if len(sys.argv)>4 and sys.argv[3]=='manual' else ''
-        if len(sys.argv)>3 and sys.argv[3]=='manual' and not MANUAL:raise ValueError('未选定组')
+        if len(sys.argv)>3 and sys.argv[3]=='manual' and not MANUAL:raise ValueError('No group selected')
         once=len(sys.argv)>3 and sys.argv[3]=='start' and os.environ.pop('CHRONOS_HSC_ONCE','')=='1'
         run(int(sys.argv[1]),len(sys.argv)>3 and sys.argv[3]=='probe',hsc=once)

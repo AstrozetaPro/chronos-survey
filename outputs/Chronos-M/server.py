@@ -36,25 +36,25 @@ def command(action,limit,minimum=1,selected='',floor=None,hsc=False,hsc_band='')
         elif action in ('start','probe','manual'):
             if running():return
             if not (action=='start' and hsc is True):hsc_band=''
-            if hsc_band not in ('','G','R','I','Z','Y'):raise ValueError('无效的 HSC 波段')
-            if limit not in (0,1,3,5):raise ValueError('批次数量无效')
-            if minimum not in SPEEDS:raise ValueError('最低速度无效')
+            if hsc_band not in ('','G','R','I','Z','Y'):raise ValueError('Invalid HSC band')
+            if limit not in (0,1,3,5):raise ValueError('Invalid group limit')
+            if minimum not in SPEEDS:raise ValueError('Invalid minimum speed')
             if floor is not None:
-                if floor not in FLOORS:raise ValueError('高价值门槛无效')
+                if floor not in FLOORS:raise ValueError('Invalid priority speed threshold')
                 save(POLICY,dict(floor=floor))
             if action=='manual':
                 queued=schedule(queue())
                 deferred=load(WORK/'route-health.json',{}).get('deferred',[])
                 allowed=selected in load(HELD,{}) or (selected in deferred and selected in ranking.index()['groups'])
                 if selected not in queued or not allowed or (RESULT/(selected+'.summary.json')).exists():
-                    raise ValueError('未选定有效待确认组')
+                    raise ValueError('Select a valid held group')
                 limit=1
             else:selected=''
             STOP.unlink(missing_ok=True)
             requested=action=='start' and hsc is True
             save(WORK/'hsc-round.json',dict(selected=requested,band=hsc_band,time=now(),phase='waiting' if requested else 'off',
-                message='已勾选，等待启动测速和检查断点' if requested else '本次未请求 HSC 取图'))
-            save(STATE,dict(phase='starting',job='',detail='正在准备测速' if action=='probe' else '正在准备队列',time=now(),minimum=minimum))
+                message='Selected. Waiting for speed tests and saved downloads' if requested else 'No new HSC images requested'))
+            save(STATE,dict(phase='starting',job='',detail='Preparing speed test' if action=='probe' else 'Preparing queue',time=now(),minimum=minimum))
             env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',OPENBLAS_NUM_THREADS='1',
                      OMP_NUM_THREADS='1',VECLIB_MAXIMUM_THREADS='1')
             env.pop('CHRONOS_HSC_ONCE',None)
@@ -65,7 +65,7 @@ def command(action,limit,minimum=1,selected='',floor=None,hsc=False,hsc_band='')
             with (WORK/'engine.log').open('a') as log:
                 child=subprocess.Popen([sys.executable,'-u',str(ROOT/'engine.py'),str(limit),str(minimum),action,selected],
                     cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,env=env,start_new_session=True)
-        else:raise ValueError('控制项无效')
+        else:raise ValueError('Invalid control')
 
 @lru_cache(maxsize=2)
 def expanded_catalog(token):
@@ -86,10 +86,10 @@ def expanded_catalog(token):
 
 def status():
     live=running()
-    s=load(STATE,dict(phase='idle',job='',detail='就绪，点击开始后检索公开档案'))
+    s=load(STATE,dict(phase='idle',job='',detail='Ready. Start a run to search public archives'))
     if live and STOP.exists():s['phase']='pausing'
     if not live and s['phase'] in ('starting','hsc','preflight','discover','archive','probing','download','detect','follow','link','catalog','retry','pausing'):
-        s.update(phase='paused',detail='任务已中断，可从断点继续')
+        s.update(phase='paused',detail='Run interrupted. Resume from saved progress')
     done=load(ROOT/'dashboard.json',{'batches':[]})
     done_keys={g['key'] for g in done['batches']}
     import strategy
@@ -146,7 +146,7 @@ def status():
     s['hscImport']=load(WORK/'hsc-import.json',{})
     hsc=load(WORK/'hsc-round.json',{})
     if not live and hsc.get('phase') in ('waiting','receiving'):
-        hsc.update(phase='deferred',message='本轮已停止，HSC 未完成。下次启动可重新勾选。')
+        hsc.update(phase='deferred',message='Run stopped, HSC incomplete. Select again next run.')
     s['hscRound']=hsc
     s['hscQueued']=sum(g['source']=='Subaru HSC' for g in chosen)
     import storage
@@ -167,10 +167,10 @@ def status():
             except FileNotFoundError:pass
         s['unfinished'].append(dict(key=k,source=source(k),full=complete,count=len(group),partial=partial,
             manual=k in held,parked=k in parked,reason=held.get(k,{}).get('speed') or s.get('blockedReasons',{}).get(k,'')))
-    if not live and s.get('phase')=='failed' and s.get('detail','').startswith('已有两组中断的原图'):
-        s.update(phase='blocked',job='',detail='已保留两组断点。点击继续盲搜将重新测速，优先续传达标的组。待确认组需单独放行。')
+    if not live and s.get('phase')=='failed' and s.get('detail','').startswith('Two groups have partial downloads'):
+        s.update(phase='blocked',job='',detail='Two downloads saved. Resume to retest and continue eligible groups. Approve held groups separately.')
     if not live and s['phase']=='blocked' and s['canOpen']:
-        s.update(phase='paused',job='',detail='上轮因两组断点暂停。现在可继续盲搜，暂存的慢速组不会占用运行位置。')
+        s.update(phase='paused',job='',detail='Two downloads paused the last run. You can resume now. Slow groups stay on disk.')
     routes=load(WORK/'route-health.json',{})
     deferred=set(routes.get('deferred',[]))
     for g in s['unfinished']:
@@ -181,7 +181,7 @@ def status():
     for g in chosen:
         if g['deferred'] and g['reason']:
             missing=[e for e in JOBS[g['key']] if not path_for(e).exists()]
-            if missing:temporary.append(dict(g,remaining=len(missing),size=sum(map(estimate,missing)),speed='线路暂缓 · 下轮自动重测',time=report.get('time',now())))
+            if missing:temporary.append(dict(g,remaining=len(missing),size=sum(map(estimate,missing)),speed='Route deferred · Retest next run',time=report.get('time',now())))
     s['temporary']=temporary
     s.update(routeHealth=routes.get('lines',[]),deferred=sum(g['deferred'] for g in chosen))
     s.update(manual=manual,per_file=estimate(ids[0]) if ids else 375000000)

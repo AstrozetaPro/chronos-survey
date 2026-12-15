@@ -82,7 +82,7 @@ def refresh(check,report,initial=False):
         blind=[(s,round(lon,4),dec) for s in ('ps','no','ir','sm','ptf','wise','vista','vst','sdwide','wir','esox','tm','tm6')]
     paused=discovery.cooling()
     if paused:
-        report('目录退避 · '+'、'.join(f'{h} 剩余 {delay} 秒' for h,delay in paused.items()))
+        report('Catalog retry delay · '+', '.join(f'{h} remaining {delay} s' for h,delay in paused.items()))
         blind=[q for q in blind if discovery.catalog_host(q) not in paused]
     at=p%max(1,len(blind))
     blind=(blind[at:]+blind[:at])[:3 if initial else 2]
@@ -91,7 +91,7 @@ def refresh(check,report,initial=False):
     import coverage_plan
     coverage_plan.plan(check,report)
     targets=coverage_plan.tasks(8,paused)
-    report(f'独立天区 {len(blind)} 项 · 候选覆盖检索 {len(targets)} 项')
+    report(f'Independent fields {len(blind)} checks · Candidate coverage queries {len(targets)} checks')
     save(PLAN,state)
     settled=discovery.expand(blind+targets,check,report,budget=15 if initial else 30)
     coverage_plan.settle([q for q in targets if q in settled])

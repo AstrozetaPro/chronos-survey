@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=base/'work/chronos-m') as tmp:
         return dict(url=url,streams=1,ranged=False,total=1024,speed=t.M)
     t.sample=sample
     def transfer(plan,*args):
-        if t.host(plan['url'])=='cadc':raise t.Below('实测 175 KiB/s')
+        if t.host(plan['url'])=='cadc':raise t.Below('Measured 175 KiB/s')
         raise AssertionError('offline test only')
     t.transfer=transfer
     jobs={f'{55000+i}-r':[x] for i,x in enumerate([100,101,102,103,200,201,202,203,300,400,104])}

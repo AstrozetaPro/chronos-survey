@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory(dir=root/'work/chronos-m') as tmp:
     import engine as en,preflight as pf,common as c,transport as net,priority as pr,strategy as st
     db=c.archive()
     jobs={}
-    for i,name in enumerate(['PTF','PTF','iPTF','NEOWISE-R','NEOWISE-R','ZTF 792 镜像']):
+    for i,name in enumerate(['PTF','PTF','iPTF','NEOWISE-R','NEOWISE-R','ZTF 792 mirror']):
         k=f'5500{i}-r-f{i}';db['fields']['f'+str(i)]=dict(name=name)
         ids=[]
         for j in range(2):

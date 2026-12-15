@@ -75,7 +75,7 @@ def queue():
         ids=entry['ids']
         if band not in ('g','r') or not 6<=len(ids)<=128 or ids!=sorted(set(ids)) or not all(
             re.fullmatch(rf'ztf_{day}\d{{6}}_000792_z{band}_c01_o_q1_sciimg',e) for e in ids):
-            raise ValueError('ZTF 清单无效')
+            raise ValueError('ZTF Invalid manifest')
         zjobs.append((f'{mjd}-{band}-ztf',ids))
     return {**dict(zjobs),**archive()['jobs']}
 # Public image inventory. An id refers to one detector product, not an arbitrary URL.

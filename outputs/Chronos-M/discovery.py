@@ -57,7 +57,7 @@ _slots=threading.BoundedSemaphore(4)
 def _remaining(ceiling):
     if not hasattr(_context,'end'):return ceiling
     left=_context.end-time.monotonic()
-    if left<=0 or _context.cancel.is_set():raise TimeoutError('目录检索已暂停或超时')
+    if left<=0 or _context.cancel.is_set():raise TimeoutError('Catalog search paused or timed out')
     return min(ceiling,left,_context.socket_timeout)
 
 def get(url,cap=24000000,header=False):
@@ -70,8 +70,8 @@ def get(url,cap=24000000,header=False):
             part=getattr(f,'read1',f.read)(min(131072,limit-len(b)))
             if not part:break
             b.extend(part)
-        if len(b)>cap:raise ValueError('目录超过上限')
-        if not header and getattr(f,'length',None):raise ConnectionError('目录响应不完整')
+        if len(b)>cap:raise ValueError('Catalog size limit exceeded')
+        if not header and getattr(f,'length',None):raise ConnectionError('Incomplete catalog response')
         return bytes(b)
 def rect(c,width):
     x,y=c
@@ -104,7 +104,7 @@ def parse(task,b):
         providers.parse(family,x,y,b,add)
     elif family in ('ca','cone','epoch'):
         entries=list(csv.DictReader(io.StringIO(b.decode())))
-        if len(entries)>=(9000 if family=='epoch' else 2500):raise ValueError('查询达到上限，需细分时间范围')
+        if len(entries)>=(9000 if family=='epoch' else 2500):raise ValueError('Query limit reached. Narrow the time range')
         for r in entries:
             exp=r['productID']
             if not re.fullmatch(r'\d+p',exp) or not re.fullmatch(r'[ugriz]\.MP\d+',r['energy_bandpassName']):continue
@@ -175,7 +175,7 @@ def parse(task,b):
             center=[h['CRVAL1'],h['CRVAL2']]
             for exp in ids:
                 mjd=(datetime.strptime(exp[4:12],'%Y%m%d')-datetime(1858,11,17)).days+int(exp[12:18])/1e6
-                add('ZTF 792 镜像','I41',center,exp,mjd+15/86400,30.,exp.split('_')[3][1],path(exp),.50,38,tile=f'{x}:{y}')
+                add('ZTF 792 mirror','I41',center,exp,mjd+15/86400,30.,exp.split('_')[3][1],path(exp),.50,38,tile=f'{x}:{y}')
     return list(result.values())
 
 def fetch(task):
@@ -185,7 +185,7 @@ def fetch(task):
         return wide.cone(task,get,parse)
     if task[0]=='epoch':
         b=get(base)
-        if not b.startswith(b'collection,productID,'):raise ValueError('档案列定义无效')
+        if not b.startswith(b'collection,productID,'):raise ValueError('Invalid archive column definitions')
         return parse(task,b)
     if task[0]=='cn':b=b'\n'.join(get(base+c+'_band/') for c in 'gr')
     else:b=get(base)
@@ -299,7 +299,7 @@ def expand(tasks,check=lambda:None,report=print,budget=30):
             completed+=1
             settled.add(q)
             if error is not None:
-                report(f'目录 {q} 暂不可用 · {str(error)[:85]}')
+                report(f'Catalog {q} temporarily unavailable · {str(error)[:85]}')
                 # A bad row, a 404 or a query-size limit is local to this query.
                 transient=isinstance(error,OSError) and (not isinstance(error,HTTPError)
                            or error.code in (408,429) or error.code>=500)
@@ -307,7 +307,7 @@ def expand(tasks,check=lambda:None,report=print,budget=30):
                     count=min(6,health.get(host,{}).get('fails',0)+1)
                     delay=min(1200,90*2**(count-2)) if count>=2 else 0
                     health[host]=dict(fails=count,until=time.time()+delay)
-                    if delay:report(f'目录 {host} 连续连接失败，暂缓 {delay} 秒，已缓存曝光仍可用')
+                    if delay:report(f'Catalog {host} Repeated connection failures. Retrying in {delay} s. Cached exposures remain available')
                 continue
             health.pop(host,None)
             if q[0]=='sdruns':
@@ -315,11 +315,11 @@ def expand(tasks,check=lambda:None,report=print,budget=30):
                 records=[]
             merge(db,q,records)
             changed=True
-            report(f'目录 {completed}/{len(hosts)} · {q} · {len(records)} 幅')
+            report(f'Catalog {completed}/{len(hosts)} · {q} · {len(records)} images')
     finally:
         cancel.set()
         save(health_file,health)
         if changed:regroup(db)
     if completed<len(hosts):
-        report(f'目录阶段暂缓 {len(hosts)-completed} 项，保留给后续检索，继续使用本地索引')
+        report(f'Catalog queries deferred {len(hosts)-completed} queries saved for later. Using the local index')
     return settled

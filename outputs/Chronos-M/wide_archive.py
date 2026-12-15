@@ -23,7 +23,7 @@ def endpoint(f,x,y,*dates):
     return ESO+'?'+urlencode(dict(REQUEST='doQuery',LANG='ADQL',FORMAT='csv',QUERY=q))
 def parse_eso(f,x,y,b,add):
     rows=csv.DictReader(io.StringIO(b.decode()))
-    if 'dp_id' not in (rows.fieldnames or []):raise ValueError('ESO 曝光表格式错误')
+    if 'dp_id' not in (rows.fieldnames or []):raise ValueError('ESO Invalid exposure table format')
     ins,name,site=INSTR[f]
     seen=set()
     for r in rows:
@@ -52,7 +52,7 @@ def sd_fields(b,run,cam):
     from astropy.io import fits
     with fits.open(io.BytesIO(b)) as hd:
         a=hd[1].data
-        if len(a)>5000 or not ((a['RUN']==run)&(a['CAMCOL']==cam)).all():raise ValueError('SDSS 扫描编号不符')
+        if len(a)>5000 or not ((a['RUN']==run)&(a['CAMCOL']==cam)).all():raise ValueError('SDSS Scan number mismatch')
         for r in a:
             if int(r['QUALITY']) not in (2,3) or int(r['RERUN'])!=301:continue
             yield int(run),int(cam),int(r['FIELD']),float(r['RA']),float(r['DEC']),list(map(float,r['MJD']))
@@ -64,7 +64,7 @@ def parse(f,x,y,b,add):
     if f=='sdrun':fields=list(sd_fields(b,x,y))
     else:
         # Metadata-only discovery returns whole run/camera keys, then fetches photoField.
-        raise ValueError('SDSS 请按扫描目录读取')
+        raise ValueError('SDSS Read the scan catalog first')
     if not fields:return
     times=Time([z[5] for z in fields],format='mjd',scale='tai').utc.mjd
     for (run,cam,num,ra,dec,_),ts in zip(fields,times):
@@ -86,7 +86,7 @@ def runs_url():
 def scan_runs(get):
     rows=get(runs_url()).decode().splitlines()
     result={int(a[1]) for a in csv.reader(rows) if len(a)==2 and a[0].strip()=='301' and a[1].isdigit() and 0<int(a[1])<100000}
-    if not result:raise ValueError('SDSS 扫描表不可用')
+    if not result:raise ValueError('SDSS Scan table unavailable')
     return sorted(result)
 def refresh_runs(get):
     from common import WORK,save
@@ -96,13 +96,13 @@ def cone(task,get,parse):
     _,x,y,a,b=task
     text=get(endpoint(*task)).decode().splitlines()
     rows=[s for s in text if s and not s.startswith('#')]
-    if not rows or not rows[0].lower().startswith('run,camcol'):raise ValueError('SDSS 天区目录响应无效')
+    if not rows or not rows[0].lower().startswith('run,camcol'):raise ValueError('SDSS Invalid field catalog response')
     out=[]
     todo=set()
     for line in csv.DictReader(rows):
         r={k.lower():v for k,v in line.items()}
         if a-1<float(r['mjd_r'])<b+1:todo.add((int(r['run']),int(r['camcol'])))
-    if len(rows)>2000 or len(todo)>12:raise ValueError('SDSS 检索窗口需要细分')
+    if len(rows)>2000 or len(todo)>12:raise ValueError('SDSS Narrow the search window')
     for run,cam in sorted(todo):
         q=('sdrun',run,cam)
         for row in parse(q,get(endpoint(*q))):

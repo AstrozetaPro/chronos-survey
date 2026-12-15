@@ -7,7 +7,7 @@ import shutil,hashlib
 def fingerprint(p):
     st=p.lstat()
     if not p.is_file() or p.is_symlink() or st.st_nlink!=1 or p.parent!=DATA or DATA.is_symlink():
-        raise ValueError('无法确认本轮原图归属')
+        raise ValueError('Cannot verify ownership of this image')
     return st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns
 
 def acquired(k,e,p,protect=''):
@@ -93,7 +93,7 @@ def cuts(k,e,regions):
                 h,y=native_plane(hd,e,chip,y)
             else:h=hd[chip+1 if chip_count(e)>1 else 0]
             height,width=h.shape
-            if not (0<=x<width and 0<=y<height):raise ValueError('候选像素位置越界')
+            if not (0<=x<width and 0<=y<height):raise ValueError('Candidate pixel position out of bounds')
             left,top=max(0,x-48),max(0,y-48)
             image=h.section[top:y+49,left:x+49].copy()
             header=h.header.copy()
@@ -116,7 +116,7 @@ def cuts(k,e,regions):
             fits.PrimaryHDU(image,header).writeto(tmp,checksum=True,overwrite=True,output_verify='silentfix')
             with fits.open(tmp,checksum=True) as test:
                 if test[0].verify_checksum()!=1 or not np.array_equal(image,test[0].data,equal_nan=True):
-                    raise ValueError('切图校验失败')
+                    raise ValueError('Cutout verification failed')
             tmp.replace(dst)
             yield dict(file=dst.name,exposure=e,ccd=chip,x=x,y=original_y,targets=sorted(names),size=dst.stat().st_size)
 
@@ -125,19 +125,19 @@ def finalize(k,ids,check,report):
     record=load(RESULT/(k+'.json'))
     summary=load(RESULT/(k+'.summary.json'))
     if not record or not summary or record['ids']!=ids or summary['ids']!=ids or not record.get('finished'):
-        raise ValueError('缺少有效的测量结果，保留原图')
-    if not any(g['key']==k for g in load(ROOT/'dashboard.json',{})['batches']):raise ValueError('等待汇总写入')
+        raise ValueError('Missing valid measurements. Keeping images')
+    if not any(g['key']==k for g in load(ROOT/'dashboard.json',{})['batches']):raise ValueError('Waiting for summary')
     if k in LOCAL and not active():return
     follow=load(ROOT/'followup'/(k+'.json'),{})
-    if '-follow' in k and not follow:raise ValueError('未找到定向核查文件')
+    if '-follow' in k and not follow:raise ValueError('Missing targeted check file')
     regions=defaultdict(lambda:defaultdict(set))
     def add(e,o,name):
-        if e not in ids:raise ValueError('测量与原图不符')
+        if e not in ids:raise ValueError('Measurement does not match the original image')
         regions[e][int(o['ccd']),int(round(o['x'])),int(round(o['y']))].add(name)
     from screening import rescue_ids
     keep=rescue_ids(record)
     for i,t in enumerate(record['tracks']):
-        if t['status']=='pending':raise ValueError('待核验的轨迹')
+        if t['status']=='pending':raise ValueError('Track awaiting verification')
         if t['status'] in ('review','ambiguous','weak') or i in keep:
             for o in t['observations']:add(o['exposure'],o,f'{k}-{i+1:04}')
     for r in follow.get('measurements',[]):
@@ -149,22 +149,22 @@ def finalize(k,ids,check,report):
     saved=[]
     for i,e in enumerate(ids):
         check()
-        report(f'检查缓存与候选切图 {i+1}/{len(ids)}')
+        report(f'Checking cache and candidate cutouts {i+1}/{len(ids)}')
         for chip in range(chip_count(e)):
             with np.load(source_file(e,chip)) as a:
-                if a['sources'].ndim!=2 or a['sources'].shape[1]<5 or not math.isfinite(float(a['mjd'])):raise ValueError('缓存不完整')
+                if a['sources'].ndim!=2 or a['sources'].shape[1]<5 or not math.isfinite(float(a['mjd'])):raise ValueError('Incomplete cache')
         if str(e) in own:
             row=own[str(e)]
             p=path_for(e)
-            if p.name!=row[0] or fingerprint(p)!=row[1:5]:raise ValueError('原图已被替换，停止清理')
+            if p.name!=row[0] or fingerprint(p)!=row[1:5]:raise ValueError('Original image changed. Cleanup stopped')
         if regions[e] and path_for(e).exists():
-            if shutil.disk_usage(DATA).free<RESERVE+len(regions[e])*100000:raise OSError('切图空间不足')
+            if shutil.disk_usage(DATA).free<RESERVE+len(regions[e])*100000:raise OSError('Insufficient space for cutouts')
             saved.extend(cuts(k,e,regions[e]))
-        elif regions[e] and not manifest.exists():raise ValueError('候选原图缺失')
+        elif regions[e] and not manifest.exists():raise ValueError('Candidate image missing')
     if saved:
         manifest.parent.mkdir(parents=True,exist_ok=True)
         save(manifest,saved)
-        if load(manifest)!=saved:raise ValueError('切图清单校验失败')
+        if load(manifest)!=saved:raise ValueError('Cutout manifest verification failed')
     check()
     with inv.db() as c:
         for e in ids:
@@ -187,11 +187,11 @@ def release(k):
             if why or e not in verified:
                 kept+=1
                 c.execute("update files set state='protected',reason=? where id=?",
-                          (why or '计划更新前的原图，当前结果未验证',e))
+                          (why or 'Image predates the latest plan. Results unverified',e))
                 continue
             if p.exists() or p.is_symlink():
                 if p!=path_for(int(e) if e.isdigit() else e) or fingerprint(p)!=(dev,ino,size,mtime):
-                    raise ValueError('原图身份改变，保留文件')
+                    raise ValueError('File identity changed. Keeping original')
                 p.unlink()
             freed+=size
             c.execute("update files set state='released' where id=?",(e,))

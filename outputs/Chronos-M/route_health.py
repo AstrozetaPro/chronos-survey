@@ -20,8 +20,8 @@ class Round:
         lines=list(self.down.values())
         for r in self.bench.values():
             if r['status'] not in ('slow','offline','priority'):continue
-            lines.append(dict(domain=r['name']+' · '+r['host'],scope='普通任务' if r['status']=='priority' else '全部网络任务',
-                              reason='启动测速未达门槛' if r['speed'] else '启动测速未取得有效图像'))
+            lines.append(dict(domain=r['name']+' · '+r['host'],scope='standard jobs' if r['status']=='priority' else 'all network jobs',
+                              reason='Below speed threshold at startup' if r['speed'] else 'No valid image sample at startup'))
         save(REPORT,dict(lines=lines,deferred=sorted(self.deferred)))
 
     def speed(self,e,domain):
@@ -46,11 +46,11 @@ class Round:
             if why=='slow' and gate<minimum:continue
             self.bad[domain,gate].add(physical(e))
             if len(self.bad[domain,gate])<2 or not self.allows(domain,gate):continue
-            scope='全部网络任务' if gate==self.levels[0] else '普通任务'
-            reason='连续两幅曝光未达速度门槛或连接失败'
+            scope='all network jobs' if gate==self.levels[0] else 'standard jobs'
+            reason='Two consecutive exposures failed or fell below the speed threshold'
             self.down[domain]=dict(domain=domain,minimum=gate,scope=scope,reason=reason)
             self.dirty=True
-            self.note(f'{domain} · {reason}，本轮跳过该线路的{scope}')
+            self.note(f'{domain} · {reason}. Skipping {scope} on this route for the rest of the run.')
 
     def success(self,domain,minimum,e=None):
         if self.bench and e is not None:domain=preflight.key(e,domain)
@@ -82,6 +82,6 @@ class Round:
         if skipped:
             counts=defaultdict(int)
             for _,k,_,_ in skipped:counts[source(k)]+=1
-            self.note('本轮批量暂缓 '+str(len(skipped))+' 组 · '+'、'.join(f'{s} {n} 组' for s,n in counts.items())+'，下次启动重新测速')
+            self.note('Deferred this run '+str(len(skipped))+' groups · '+', '.join(f'{s} {n} groups' for s,n in counts.items())+', retest next run')
         self.publish()
         return keep,skipped

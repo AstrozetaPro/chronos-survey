@@ -34,7 +34,7 @@ class Case(unittest.TestCase):
             if len(offsets)==2:r.read1=lambda n:(_ for _ in ()).throw(socket.timeout('mock'))
             return r
         self.request.side_effect=read
-        with self.assertRaisesRegex(ConnectionError,'读取超时'):self.download()
+        with self.assertRaisesRegex(ConnectionError,'read timed out'):self.download()
         self.assertEqual(self.part.read_bytes(),BODY[:2*t.M])
         self.download()
         self.assertEqual(offsets,[0,2*t.M,2*t.M])
@@ -50,7 +50,7 @@ class Case(unittest.TestCase):
                 r.read1=lambda n:(_ for _ in ()).throw(IncompleteRead(b''))
                 return r
             self.request.side_effect=read
-            with self.assertRaisesRegex(ConnectionError,'读取中断'):self.download()
+            with self.assertRaisesRegex(ConnectionError,'read interrupted'):self.download()
             self.assertEqual(self.part.read_bytes(),b'prior')
             self.assertEqual(t.load(self.resume),prior)
             self.assertEqual(len(list(self.part.parent.iterdir())),2)
@@ -95,6 +95,6 @@ class Case(unittest.TestCase):
             r.read=r.read1=lambda n:(_ for _ in ()).throw(socket.timeout('test'))
             return r
         self.request.side_effect=read
-        with self.assertRaisesRegex(ConnectionError,'读取超时'):t.sample('mock://archive',1,lambda:None)
+        with self.assertRaisesRegex(ConnectionError,'read timed out'):t.sample('mock://archive',1,lambda:None)
         with self.assertRaises(ConnectionError):t.select(123,0,lambda:None,lambda *_:None)
 if __name__=='__main__':unittest.main()

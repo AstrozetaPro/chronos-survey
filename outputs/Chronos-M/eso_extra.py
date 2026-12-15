@@ -23,7 +23,7 @@ COLUMNS='instrument_name,obs_collection,dataproduct_subtype,dp_id,s_ra,s_dec,t_m
 MAXROWS=2000
 def endpoint(f,x,y,*dates):
     x,y=float(x),float(y)
-    if f!='esox' or not (0<=x<360 and abs(y)<85):raise ValueError('ESO 天区无效')
+    if f!='esox' or not (0<=x<360 and abs(y)<85):raise ValueError('ESO Invalid field')
     # No mosaics from the same HAWK-I inputs, no deep multi-epoch coadds.
     q=(f"SELECT TOP {MAXROWS+1} {COLUMNS} FROM ivoa.ObsCore WHERE dataproduct_type='image' AND "
        "((instrument_name IN ('HAWKI','VIMOS') AND dataproduct_subtype='pawprint') "
@@ -31,15 +31,15 @@ def endpoint(f,x,y,*dates):
        f"AND t_resolution<=1500 AND 1=CONTAINS(POINT('ICRS',{x},{y}),s_region)")
     if dates:
         start,end=map(float,dates)
-        if not 40000<start<=end<90000:raise ValueError('ESO 时间范围无效')
+        if not 40000<start<=end<90000:raise ValueError('ESO Invalid time range')
         q+=f' AND t_max>={start-1} AND t_min<={end+1}'
     return ESO+'?'+urlencode(dict(REQUEST='doQuery',LANG='ADQL',FORMAT='csv',QUERY=q+' ORDER BY t_min'))
 def parse(f,x,y,b,add):
-    if f!='esox':raise ValueError('ESO 扩展来源无效')
+    if f!='esox':raise ValueError('ESO Invalid archive source')
     data=csv.DictReader(io.StringIO(b.decode('utf-8-sig')))
-    if set(COLUMNS.split(','))-set(data.fieldnames or ()):raise ValueError('ESO 扩展目录响应无效')
+    if set(COLUMNS.split(','))-set(data.fieldnames or ()):raise ValueError('ESO Invalid archive catalog response')
     rows=list(data)
-    if len(rows)>MAXROWS:raise ValueError('ESO 扩展目录超过上限，需细分时间窗')
+    if len(rows)>MAXROWS:raise ValueError('ESO Catalog limit reached. Narrow the time range')
     seen=set()
     for r in rows:
         try:
@@ -79,12 +79,12 @@ def science_plane(a):
 
 def epoch(h,r):
     instr=r['eso_instr']
-    if instr not in CAMERAS or str(h.get('INSTRUME','')).strip()!=instr:raise ValueError('ESO 相机不符')
-    if str(h.get('ARCFILE','')).split('.fits')[0]!=r['archive_id']:raise ValueError('ESO 产品编号不符')
-    if int(h['NCOMBINE'])!=r['combined']:raise ValueError('ESO 原图合成数量不符')
-    if 'PRODCATG' in h and h['PRODCATG'] not in ('SCIENCE.IMAGE','SCIENCE.MEFIMAGE'):raise ValueError('非 ESO 科学图像')
+    if instr not in CAMERAS or str(h.get('INSTRUME','')).strip()!=instr:raise ValueError('ESO Camera mismatch')
+    if str(h.get('ARCFILE','')).split('.fits')[0]!=r['archive_id']:raise ValueError('ESO Product ID mismatch')
+    if int(h['NCOMBINE'])!=r['combined']:raise ValueError('ESO Input exposure count mismatch')
+    if 'PRODCATG' in h and h['PRODCATG'] not in ('SCIENCE.IMAGE','SCIENCE.MEFIMAGE'):raise ValueError('Unexpected ESO science image')
     start,end=float(h['MJD-OBS']),float(h['MJD-END'])
     t=(start+end)/2
     if not (math.isfinite(t) and end>start and abs(t-r['t'])*86400<=1 and abs((end-start)*86400-r['span'])<=1):
-        raise ValueError('ESO 时间窗不符')
+        raise ValueError('ESO Time window mismatch')
     return t

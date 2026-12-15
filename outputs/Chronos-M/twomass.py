@@ -31,7 +31,7 @@ def endpoint(f,x,y,*dates):
     where=["filter='j'"] if f=='tmcal' else []
     if dates:
         lo,hi=(MJD0+timedelta(days=int(d)) for d in dates)
-        if hi<lo or (hi-lo).days>366:raise ValueError('2MASS 日期范围无效')
+        if hi<lo or (hi-lo).days>366:raise ValueError('2MASS Invalid date range')
         if lo.day==1 and (hi+timedelta(days=1)).day==1 and lo.month==hi.month and lo.year==hi.year:
             where.append(f"ut_date LIKE '{lo:%y%m}%'")
         else:
@@ -43,16 +43,16 @@ def endpoint(f,x,y,*dates):
 
 def _mjd(day,clock):
     if not re.fullmatch(r'\d{6}',day) or not re.fullmatch(r'\d\d:\d\d:\d\d(?:\.\d+)?',clock):
-        raise ValueError('2MASS 缺少扫描时刻')
+        raise ValueError('2MASS Missing scan time')
     d=datetime.strptime(day,'%y%m%d').date()
-    if not 1997<=d.year<=2001:raise ValueError('2MASS 扫描日期越界')
+    if not 1997<=d.year<=2001:raise ValueError('2MASS Scan date out of range')
     t=datetime.strptime(clock,'%H:%M:%S.%f' if '.' in clock else '%H:%M:%S')
     return (d-MJD0).days+(t.hour*3600+t.minute*60+t.second+t.microsecond/1e6)/86400
 
 def parse(f,x,y,b,add):
     table,name,kind=SETS[f]
     rows=csv.DictReader(io.StringIO(b.decode('utf-8-sig')))
-    if not set(COLUMNS.split(','))<=set(rows.fieldnames or []):raise ValueError('2MASS 曝光表不完整')
+    if not set(COLUMNS.split(','))<=set(rows.fieldnames or []):raise ValueError('2MASS Incomplete exposure table')
     best={}
     for r in rows:
         try:
@@ -100,21 +100,21 @@ def epoch(h,r):
     def word(key):return str(h.get(key,'')).strip().lower()
     if (int(h['BITPIX'])!=-32 or int(h['NAXIS'])!=2 or
             [int(h['NAXIS1']),int(h['NAXIS2'])]!=r['tm_size']):
-        raise ValueError('2MASS 图像尺寸或像素格式不符')
+        raise ValueError('2MASS Image dimensions or pixel type mismatch')
     if (word('ORDATE').zfill(6)!=r['refdate'] or int(h['SCANNO'])!=r['scan']
             or word('TYPE')!=r['tm_type'] or word('FILTER')!=r['band']
             or word('TELNAME')!=('hopkins' if r['site']=='696' else 'ctio')):
-        raise ValueError('2MASS 站点、扫描编号或波段不符')
-    if 'COADDNO' in h and int(h['COADDNO'])!=r['tm_frame']:raise ValueError('2MASS 拼接帧编号不符')
+        raise ValueError('2MASS Site, scan ID or band mismatch')
+    if 'COADDNO' in h and int(h['COADDNO'])!=r['tm_frame']:raise ValueError('2MASS Mosaic frame ID mismatch')
     t=_mjd(word('UT_DATE').zfill(6),word('UT'))
-    if abs(t-r['t'])*86400>1:raise ValueError('2MASS 观测时间不符')
+    if abs(t-r['t'])*86400>1:raise ValueError('2MASS Observation time mismatch')
     from astropy.wcs import WCS
     from astropy.wcs.utils import proj_plane_pixel_scales
     w=WCS(h).celestial
     if not w.has_celestial or not all(.98<v*3600<1.02 for v in proj_plane_pixel_scales(w)):
-        raise ValueError('2MASS 天球坐标或像素比例错误')
+        raise ValueError('2MASS Incorrect celestial coordinates or pixel scale')
     cx,cy=r['tm_center']
     px,py=w.all_pix2world([[(n-1)/2 for n in r['tm_size']]],0)[0]
     if not math.hypot(((px-cx+180)%360-180)*math.cos(math.radians(cy)),py-cy)<5/3600:
-        raise ValueError('2MASS 图像中心与目录不符')
+        raise ValueError('2MASS Image center differs from catalog')
     return t

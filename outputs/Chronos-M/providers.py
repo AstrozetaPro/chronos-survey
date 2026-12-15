@@ -17,7 +17,7 @@ def parse(f,x,y,b,add):
             rows=Table.read(io.BytesIO(b),format='votable')
     else:
         rows=csv.DictReader(io.StringIO(b.decode()))
-        if ('expid' if f=='ptf' else 'scan_id') not in (rows.fieldnames or []):raise ValueError('IRSA 返回的不是曝光表')
+        if ('expid' if f=='ptf' else 'scan_id') not in (rows.fieldnames or []):raise ValueError('Expected an IRSA exposure table')
     for r in rows:
         try:
             if f=='sm':

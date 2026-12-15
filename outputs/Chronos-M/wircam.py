@@ -6,15 +6,15 @@ NAMES=('WIRCam',)
 FIELDS=((333.884,-17.734),(36.49,-4.5),(150.1163,2.204),(214.86,52.68),(54.7,-11.9))
 COLS='o.instrument_name,o.proposal_id,o.target_name,p.productID,p.time_bounds_lower,p.time_bounds_upper,p.time_exposure,p.time_dimension,p.energy_bandpassName,p.position_bounds'
 def endpoint(f,x,y,*dates):
-    if f!='wir' or not (0<=x<360 and abs(y)<85):raise ValueError('WIRCam 天区无效')
+    if f!='wir' or not (0<=x<360 and abs(y)<85):raise ValueError('WIRCam Invalid field')
     q=f"SELECT TOP 1800 {COLS} FROM caom2.Observation o JOIN caom2.Plane p ON o.obsID=p.obsID WHERE o.collection='CFHT' AND o.instrument_name='WIRCam' AND p.productID LIKE '%p' AND p.time_dimension=1 AND p.time_exposure>=5 AND 1=CONTAINS(POINT('ICRS',{x},{y}),p.position_bounds)"
     if dates:q+=f" AND p.time_bounds_lower BETWEEN {float(dates[0])-1} AND {float(dates[1])+1}"
     return BASE+'/argus/sync?'+urlencode(dict(REQUEST='doQuery',LANG='ADQL',FORMAT='csv',QUERY=q+' ORDER BY p.time_bounds_lower'))
 def parse(f,x,y,b,add):
     tab=csv.DictReader(io.StringIO(b.decode('utf-8-sig')))
-    if not {k.split('.')[1] for k in COLS.split(',')}<=set(tab.fieldnames or []):raise ValueError('WIRCam 目录缺少必要字段')
+    if not {k.split('.')[1] for k in COLS.split(',')}<=set(tab.fieldnames or []):raise ValueError('WIRCam Missing required catalog fields')
     for i,r in enumerate(tab):
-        if i>=1799:raise ValueError('WIRCam 检索达到上限，请细分天区或时间窗')
+        if i>=1799:raise ValueError('WIRCam Search limit reached. Narrow the field or time window')
         try:
             pid=r['productID']
             if not re.fullmatch(r'[0-9]{5,9}p',pid) or r['instrument_name']!='WIRCam' or int(r['time_dimension'])!=1:continue
@@ -40,24 +40,24 @@ def header(hd,plane):
     return h
 
 def epoch(h,r):
-    if not str(h.get('INSTRUME','')).strip().upper().startswith('WIRCAM'):raise ValueError('非 WIRCam 相机')
-    if int(h['EXPNUM'])!=int(r['archive_id'][:-1]):raise ValueError('WIRCam 曝光编号不符')
-    if int(h.get('CMPLTEXP',1))!=1 or int(h.get('NAXIS',2))!=2:raise ValueError('WIRCam 多次读出数据立方体')
-    if str(h.get('TIMESYS','UTC')).strip().upper() not in ('UTC','UT'):raise ValueError('WIRCam 时标不符')
+    if not str(h.get('INSTRUME','')).strip().upper().startswith('WIRCAM'):raise ValueError('Unexpected WIRCam camera')
+    if int(h['EXPNUM'])!=int(r['archive_id'][:-1]):raise ValueError('WIRCam Exposure ID mismatch')
+    if int(h.get('CMPLTEXP',1))!=1 or int(h.get('NAXIS',2))!=2:raise ValueError('WIRCam Multiple-read data cube')
+    if str(h.get('TIMESYS','UTC')).strip().upper() not in ('UTC','UT'):raise ValueError('WIRCam Time scale mismatch')
     start=float(h.get('MJD-OBS',h.get('MJDATE','nan')))
     sec=float(h['EXPTIME'])
     t=start+sec/172800
-    if not (abs(sec-r['sec'])<=.5 and abs(t-r['t'])*86400<1.5):raise ValueError('WIRCam 单次曝光时刻不符')
+    if not (abs(sec-r['sec'])<=.5 and abs(t-r['t'])*86400<1.5):raise ValueError('WIRCam Single-exposure epoch mismatch')
     return t
 
 def validate(hd,r):
     from astropy.wcs import WCS
     import numpy as np
-    if len(hd)!=5 or any(not a.is_image or a.shape!=(2048,2048) for a in hd[1:]):raise ValueError('WIRCam 需四块单层 2048 × 2048 探测器')
+    if len(hd)!=5 or any(not a.is_image or a.shape!=(2048,2048) for a in hd[1:]):raise ValueError('WIRCam Expected four single-plane 2048 × 2048 detectors')
     for a in hd[1:]:
         h=header(hd,a)
         epoch(h,r)
         w=WCS(h).celestial
         if not w.has_celestial or not np.all(np.abs(3600*np.linalg.norm(w.pixel_scale_matrix,axis=0)-.307)<.035):
-            raise ValueError('WIRCam 星图标定不符')
+            raise ValueError('WIRCam Astrometric calibration mismatch')
         a.section[-1:,-1:]

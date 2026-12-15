@@ -24,7 +24,7 @@ LIMIT=1000
 def endpoint(f,x,y,*dates):
     """One bounded metadata call, including all five filter times and sky bounds."""
     x,y=float(x),float(y)
-    if f!='sdwide' or not (0<=x<=360 and abs(y)<85):raise ValueError('SDSS 广域查询参数无效')
+    if f!='sdwide' or not (0<=x<=360 and abs(y)<85):raise ValueError('SDSS Invalid wide-field query')
     x%=360
     # Include the half-diagonal of rotated SDSS frames and the search tile.
     radius=.22 if dates else .33
@@ -38,7 +38,7 @@ def endpoint(f,x,y,*dates):
        f'AND f.dec BETWEEN {y-radius:.9f} AND {y+radius:.9f} AND {ra}')
     if dates:
         start,end=map(float,dates)
-        if not (math.isfinite(start) and math.isfinite(end) and start<=end):raise ValueError('SDSS 观测窗无效')
+        if not (math.isfinite(start) and math.isfinite(end) and start<=end):raise ValueError('SDSS Invalid observing window')
         # UTC filter is deliberately generous around midnight and scan boundaries.
         q+=f' AND f.mjd_r BETWEEN {start-1:.8f} AND {end+1:.8f}'
     return CAS+urlencode(dict(cmd=q,format='csv'))
@@ -64,20 +64,20 @@ def parse(f,x,y,b,add):
     from astropy.time import Time
     from astropy.utils import iers
     iers.conf.auto_download=False
-    if f!='sdwide':raise ValueError('SDSS 广域目录类型无效')
+    if f!='sdwide':raise ValueError('SDSS Unknown wide-field catalog')
     lines=[s for s in b.decode('utf-8-sig').splitlines() if s.strip() and not s.startswith('#')]
-    if not lines:raise ValueError('SDSS 广域目录未返回表头')
+    if not lines:raise ValueError('SDSS Missing wide-field catalog header')
     reader=csv.DictReader(io.StringIO('\n'.join(lines)))
     reader.fieldnames=[s.strip().lower() for s in reader.fieldnames]
-    if not set(COLS+('stripe',)).issubset(reader.fieldnames):raise ValueError('SDSS 广域目录缺少列')
+    if not set(COLS+('stripe',)).issubset(reader.fieldnames):raise ValueError('SDSS Missing wide-field catalog columns')
     fields={}
     for i,r in enumerate(reader):
-        if i>=LIMIT:raise ValueError('SDSS 广域目录达到上限，请缩小查询窗')
+        if i>=LIMIT:raise ValueError('SDSS Catalog limit reached. Narrow the search window')
         try:item=_field(r)
         except (TypeError,ValueError,OverflowError):continue
         if item is None:continue
         key=item[0]
-        if key in fields and item!=fields[key]:raise ValueError('SDSS 单次扫描目录信息冲突')
+        if key in fields and item!=fields[key]:raise ValueError('SDSS Conflicting scan metadata')
         fields[key]=item
     if not fields:return
     times=Time([v[-1] for v in fields.values()],format='mjd',scale='tai').utc.mjd
