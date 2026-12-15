@@ -1,10 +1,23 @@
 # Chronos Survey 1.0
 
-**Chronos automatically finds and downloads survey images to search for moving objects.** Start a run in the local dashboard and Chronos queries public archives, groups exposures by sky position and time, downloads eligible images, and links detections into short tracks. It checks known objects with [SkyBoT](https://ssp.imcce.fr/webservices/skybot/) and looks for additional observations on earlier and later nights.
+**Search archival sky images for moving objects without keeping an AI assistant running.** Chronos uses local Python and C++ programs to find, download and analyze observations. A search consumes no AI tokens and needs no AI account or API key. If you use AI to review candidates, you can save your quota for the most promising tracks.
 
-[Download version 1.0](https://github.com/AstrozetaPro/chronos-survey/releases/download/v1.0/chronos-survey-v1.0.zip) · [Release notes](https://github.com/AstrozetaPro/chronos-survey/releases/tag/v1.0) · [MIT license](LICENSE)
+[Download version 1.0](https://github.com/AstrozetaPro/chronos-survey/releases/download/v1.0/chronos-survey-v1.0-updated-guide.zip) · [Quick start](#quick-start-on-macos) · [Release notes](https://github.com/AstrozetaPro/chronos-survey/releases/tag/v1.0) · [MIT license](LICENSE)
 
-The search runs locally in Python and C++17. It needs no GPT account, API key or cloud compute subscription. Public sources work without manually collecting image links. Subaru HSC is optional and requires an account.
+## Why use Chronos?
+
+| Advantage | What it means for a search |
+| --- | --- |
+| **Unattended runs with no AI usage** | Start a run and close the browser tab. The local worker handles routine decisions, retries failed transfers and saves progress. You can return to review candidates and any jobs that need approval. |
+| **Scientific value guides the queue** | Chronos weighs image depth, exposure count, time span and repeat visits. Even a single image can earn priority if it could extend a candidate track. [See the ranking rules](#how-chronos-ranks-survey-data). |
+| **Automatic planning and downloads** | Chronos selects fields, queries public archives, groups exposures and retrieves eligible images. You do not have to collect download links or schedule each observation. |
+| **Cross-survey coverage** | A local index brings together observations from different instruments, dates and bands. A track found in one survey can guide a search in another. |
+| **Follow-up in both time directions** | Chronos predicts where a candidate could appear on earlier and later nights. When new measurements pass validation, it updates the predictions and searches again to extend the observed arc. |
+| **Continued discovery during follow-up** | When both queues have work, the scheduler aims for two blind searches per follow-up. New fields still get searched while existing candidates are under review. |
+| **Network-aware scheduling** | Speed tests and mirror selection help keep slow downloads from becoming the search bottleneck. Valuable observations can use a lower speed threshold. |
+| **Bounded disk use for raw images** | The worker processes one group at a time. It saves measurements and candidate cutouts, then removes eligible originals after verification. You can search a collection larger than your available disk space over successive runs. |
+| **Automated quality checks** | Chronos validates FITS files, filters stationary sources, fits motion across frames and checks [SkyBoT](https://ssp.imcce.fr/webservices/skybot/) for known objects. The dashboard flags tracks that need independent review. |
+| **Free and open source** | The MIT license lets you inspect the algorithms, adapt the selection rules and share your changes. The search requires no cloud computing subscription. |
 
 ## Quick start on macOS
 
@@ -28,6 +41,18 @@ Open the [local dashboard](http://127.0.0.1:18736). After setup, you can also do
 
 The server listens on the loopback interface. Keep it on a trusted local machine and do not forward the port to the internet.
 
+## How Chronos ranks survey data
+
+Chronos makes two decisions before downloading a group. It estimates how useful the observations could be, then checks whether the connection can deliver them efficiently.
+
+**Blind searches.** The score rewards more exposures, a longer observing span, longer median exposures and a fainter limiting magnitude when the archive reports one. Observations of the same field on other nights within 30 days also add weight. These factors help identify fields where a moving source might be detectable and where a second night could help verify its motion.
+
+**High-priority blind searches.** To qualify for the lower download threshold, an independent group must meet stricter criteria. Version 1.0 applies this rule to eligible CFHT deep fields, DECam, Mosaic II and Mosaic3 groups. It requires at least 12 images in one supported band spanning 90 minutes or more, a median exposure of at least 300 seconds and another group in the same field on an adjacent night. Other eligible groups can still enter the standard queue.
+
+**Candidate follow-up.** Chronos compares the predicted sky region at each exposure time with the image footprint. A single eligible exposure that could add evidence for a candidate gets priority, even if that night has too few images for an independent search.
+
+For example, suppose a short track appears on Tuesday. One image from Monday covering the predicted position could extend the observation arc by a day. Chronos can queue that image for a targeted check while continuing to search unrelated fields. The priority score describes how useful the image could be. Confirming a detection still requires checking the pixels.
+
 ## Why test download speeds?
 
 **Speed tests help keep network throughput from becoming the bottleneck in a search.** A slow image transfer can leave the processor idle while faster archives have useful observations ready. Chronos samples real image data on indexed routes, tries available mirrors, and monitors sustained throughput during downloads. It selects work by scientific priority and measured speed, regardless of where a server is located.
@@ -37,8 +62,6 @@ The server listens on the loopback interface. Keep it on a trusted local machine
 | Standard minimum | 1 MiB/s | Routine blind searches |
 | Priority minimum | 64 KiB/s | Potential candidate recovery and selected deep-field groups |
 | Test speeds | On demand | Transfers small samples and previews scheduling without processing a group |
-
-An exposure that could extend a candidate track qualifies for priority even when it is the only useful image that night. Independent priority searches have stricter criteria, including at least 12 images spanning at least 90 minutes, a median exposure of at least 300 seconds and adjacent-night coverage in an eligible deep field.
 
 Repeated failures defer affected routes for the run. Very slow or unavailable priority jobs can be approved individually after switching networks. A manual override bypasses the speed threshold for that group. If a run finishes with zero groups, check **Speed tests and sources**, **Priority holds**, **Run log** and free space. A route without an indexed sample cannot be benchmarked yet.
 
@@ -69,8 +92,6 @@ Use `SetHSCAccount.command` to save or remove your account in macOS Keychain. Se
 ## How the search works
 
 Chronos usually requires six or more exposures spanning at least 27 minutes. It extracts sources, rejects stationary detections, fits short tracks and checks catalog matches. The standard linker accepts apparent rates of 0.7–95 arcseconds per hour. SDSS five-band scans use a separate 60–180 arcseconds per hour filter.
-
-Candidates trigger searches for matching exposures before and after the detection window. When additional measurements pass the checks, Chronos updates the predicted positions and searches again. When both queues have eligible work, the scheduler aims for two independent blind searches per follow-up.
 
 **A candidate is a lead.** Check the pixels, timestamps, astrometry, background sources, detector artifacts and current ephemerides. Require independent observations before claiming a discovery. Short arcs can admit many orbits, and the search can miss very slow, very fast, faint or diffuse objects.
 
