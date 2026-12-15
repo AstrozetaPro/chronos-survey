@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chronos · 巡天工作台</title>
+<style>
+:root{--bg:#f3f5f9;--ink:#14243a;--muted:#63738b;--line:#e1e7ee;--blue:#1a60e5;--green:#128565;--nav:#101e34;--mono:"SF Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;cursor:pointer;color:inherit}button{border:0;background:none;padding:0}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #58b2ff;outline-offset:3px}
+header{background:var(--nav);color:white}header>div,main{max-width:1392px;padding:0 4.2%;margin:auto}.bar,.row,.start,.tabs,.brand,.tools,.between{display:flex;align-items:center}.between,.bar{justify-content:space-between}.bar{height:70px}.brand{gap:13px;font-weight:650;letter-spacing:3.3px;font-size:21px}.brand small{font-size:14px;font-weight:400;letter-spacing:1px;color:#c0cbdb;border-left:1px solid #435067;padding-left:19px;margin-left:5px}
+.logo{position:relative;display:inline-block;width:34px;height:34px;border:2px solid #89e2dc;border-radius:100%;transform:rotate(-32deg)}.logo:before{content:"";position:absolute;inset:8px -9px;border:1.5px solid #89e2dc;border-radius:60%}.logo:after{content:"";position:absolute;right:-5px;top:8px;background:white;width:7px;height:7px;border-radius:100%;box-shadow:0 0 7px #8af5d1}
+.tools{gap:24px;font-size:13px;color:#dbe5f4}.tools button{border-left:1px solid #425068;padding:4px 0 4px 22px}.dot{display:inline-block;width:7px;height:7px;background:#52dfae;border-radius:50%;margin-right:8px;vertical-align:2px}main{padding-bottom:60px}.intro{margin:30px 0 22px;gap:16px}h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:.3px;font-weight:650}h2{font-size:17px;font-weight:630}.subtitle{color:var(--muted);font-size:13px;margin-top:7px}
+.start{gap:10px}.primary,select,.outline{height:42px;border-radius:8px;font-weight:520}.primary{background:var(--blue);color:white;padding:0 21px;box-shadow:0 3px 7px #1a60e528;letter-spacing:.4px}.primary:hover{background:#104fcb}.primary.busy{background:#b75232}.play{display:inline-block;border:5px solid transparent;border-left:8px solid white;margin-right:5px;vertical-align:0}.busy .play{width:9px;height:11px;border:0;border-left:3px solid white;border-right:3px solid white;margin-right:9px}select,.outline{padding:0 14px;background:#fff;border:1px solid #d6dfe9;font-size:13px}.panel{border:1px solid var(--line);background:#fff;border-radius:14px;box-shadow:0 2px 4px #13233a03;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0;margin-bottom:20px}.stat{padding:0 24px;border-left:1px solid var(--line)}.stat:first-child{border:0}.stat span,.muted{color:var(--muted);font-size:13px}.stat b{display:block;font:600 29px -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;margin-top:7px;letter-spacing:-.7px}.stat i{font:400 13px -apple-system,sans-serif;margin-left:8px;color:var(--muted);letter-spacing:0}.stat:last-child b{color:var(--blue)}.work{display:grid;grid-template-columns:1.59fr 1fr;gap:20px;margin-bottom:20px}.sky{background:#101f34;color:#fff;display:flex;flex-direction:column;padding:20px 22px 16px;min-width:0}
+.sky .muted{color:#b1c2db}.sky select{background:#1e314c;border-color:#364b69;color:#d7e5f4;height:32px;padding:0 9px;font-size:12px}.map{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(4,1fr);gap:5px;margin:18px 0 14px;min-height:270px;flex:1;position:relative}.chip{position:relative;border-radius:4px;background:#0b1829 linear-gradient(145deg,#293f60,#102341) no-repeat;background-size:900% 400%;border:1px solid #42756f;background-clip:padding-box;color:#ddecff;overflow:hidden;text-align:left;isolation:isolate;min-height:50px}
+.chip:before{content:"";background:linear-gradient(130deg,rgba(7,58,69,.48),rgba(19,147,136,.11));position:absolute;inset:0;z-index:-1}.chip span{position:absolute;top:6px;left:7px;font:12px var(--mono);text-shadow:0 1px 2px #001}.chip em{position:absolute;right:6px;bottom:6px;color:#62f1c4;font:14px var(--mono)}.chip:hover,.chip.sel{border-color:#bafae8;box-shadow:inset 0 0 0 1px #bafae8;filter:brightness(1.25)}.chip.pending{border-color:#35475f;opacity:.52}.chip.progress{border-color:#5ba4ff}.chip.progress:before{background:linear-gradient(to top,#2770dca6 var(--progress),transparent var(--progress))}.skyFoot{min-height:24px;color:#a9bdd6;font-size:12px;gap:10px;flex-wrap:wrap}.skyFoot strong{color:#c8f5e9;font-weight:500}.skyFoot .dot{margin-right:6px}
+.task{padding:23px;display:flex;flex-direction:column;min-width:0}.pill{font-size:12px;font-weight:530;background:#eaf1ff;color:#1759cc;border-radius:6px;display:inline-block;padding:5px 9px;white-space:nowrap}.pill.green{color:#107856;background:#e4f7f0}.pill.warn{background:#fff2df;color:#a0520b}.taskTitle{font-weight:600;font-size:16px;margin:18px 0 8px}.track{height:8px;border-radius:7px;overflow:hidden;background:#e8edf4;margin:12px 0 8px}.track i{display:block;height:100%;background:#1c69e8;border-radius:inherit;transition:width .4s}.label{font:12px var(--mono);color:#566980}.queue{border-top:1px solid var(--line);padding-top:17px;margin-top:18px;flex:1}.textbtn{color:var(--blue);font-size:13px}.qitem{display:flex;align-items:center;justify-content:space-between;padding:11px 0;gap:8px;font-size:13px}.qitem+.qitem{border-top:1px solid #edf1f6}.qitem b{font:500 13px var(--mono)}.qitem i{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:5px;background:#efedff;color:#6a54bf;font:600 13px var(--mono);margin-right:10px}.qitem i.r{background:#ffedeb;color:#bb4b43}.qitem i.g{background:#e4f6e6;color:#307a44}.disk{padding-top:13px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}.resultsTop{padding:18px 22px 0}.tabs{gap:25px;margin-top:10px}.tabs button{color:var(--muted);font-size:13px;padding:12px 0;border-bottom:2px solid transparent}.tabs button.on{color:var(--blue);border-color:var(--blue);font-weight:600}.tableWrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th{font-weight:500;color:#607189;font-size:12px;background:#f7f9fc}th,td{border-top:1px solid var(--line);padding:13px 22px}td{font:13px var(--mono)}tbody tr:hover{background:#f4f9ff;cursor:pointer}.pairtag{color:#157858;background:#e3f6ee;border-radius:5px;padding:4px 7px;font:12px -apple-system,sans-serif}.bottom{border-top:1px solid var(--line);padding:12px 22px;font-size:12px;color:var(--muted)}.bottom button{margin-left:14px;color:var(--blue)}dialog{color:var(--ink);width:min(630px,94vw);border:0;border-radius:16px;box-shadow:0 30px 90px #08152a30;padding:24px;max-height:85vh}dialog::backdrop{background:#06132785;backdrop-filter:blur(3px)}#modalBody{margin-top:17px;font-size:13px;line-height:1.65}#modalBody td,#modalBody th{padding:10px 8px}#modalBody pre{white-space:pre-wrap;word-break:break-word;font:12px/1.7 var(--mono)}.close{background:#edf2f7;border-radius:50%;width:30px;height:30px;font-size:21px}.warnmsg{color:#a55c0c;font-size:13px;margin:10px 0}#err{color:#b83c36;margin-bottom:12px}#err:empty{display:none}.mono{font:13px var(--mono)}
+@media(max-width:960px){.work{grid-template-columns:1fr}.map{min-height:300px}.stat{padding:0 16px}.stat b{font-size:24px}.stat i{font-size:11px}.intro{flex-wrap:wrap}.task{padding:20px}.tools{gap:12px}}
+@media(max-width:620px){.bar{height:60px}.brand small,.tools>span{display:none}.brand{font-size:17px}.intro{margin:20px 0 16px}h1{font-size:24px}.start{width:100%}.start>*{flex:auto}.stats{grid-template-columns:1fr 1fr;gap:17px 0}.stat:nth-child(3){border:0}.stat b{font-size:23px}.sky{padding:16px 11px}.map{gap:3px;min-height:204px}.chip span{left:3px;top:5px;font-size:10px}.chip em{right:3px;bottom:3px;font-size:11px}.sky .muted{font-size:11px}.tabs{gap:14px}.tabs button{font-size:12px}.resultsTop{padding:14px 12px 0}.sky select{max-width:45%}.primary{padding:0 13px}.stat i{margin-left:4px}.skyFoot{font-size:11px}th,td{padding:11px 13px}.qitem b{font-size:12px}}
+.net{gap:8px;flex-wrap:wrap;font-size:13px;padding:12px 0 0;margin-top:15px;border-top:1px solid var(--line)}.net select{height:31px;font-size:13px;margin-left:6px;padding:0 7px}.net .textbtn{white-space:nowrap}
+.held{padding:12px 0;color:#905010;border-top:1px solid var(--line)}.manualItem{padding:16px 0;border-bottom:1px solid var(--line);line-height:1.85}.manualItem p,.manualInfo{line-height:1.8}.manualItem .between{gap:14px;flex-wrap:wrap}.manualItem .textbtn{white-space:nowrap}.actions{display:flex;justify-content:flex-end;gap:22px;margin-top:24px}.zpanel{flex:1;display:grid;place-content:center;text-align:center;background:#172c47;border:1px solid #395675;margin:18px 0;border-radius:9px;min-height:210px}.zpanel strong{color:#88efe3;font-size:28px;margin:9px}.zpanel[hidden],.map[hidden]{display:none}#desc{overflow-wrap:anywhere;height:auto;white-space:normal}
+.proof{font-size:13px;line-height:1.75;color:var(--muted);overflow-wrap:anywhere;padding-bottom:10px}.proof summary{color:var(--blue);cursor:pointer}.proof p{margin:6px 0}.qitem{gap:8px}.qitem span{white-space:nowrap}
+.strat{padding:15px 22px;margin-bottom:18px;flex-wrap:wrap;gap:12px}.strat strong{margin-right:16px}.strat span{color:#526985;font-size:13px}.strat button{white-space:nowrap}.planlist{padding:12px 0;line-height:1.9}.planlist .between{gap:18px;padding:7px 0;border-bottom:1px solid var(--line)}.planlist .between span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}.qitem b{font-size:13px}.qitem .muted{font-size:12px}#desc{max-height:110px;overflow:auto}
+.lookup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}.lookup input{display:block;width:100%;margin-top:5px;height:34px;padding:5px 8px;border:1px solid #cfdaea;border-radius:7px;color:inherit;background:#fff;font:inherit}.lookup label{font-size:13px}.lookup .primary{height:37px}.entry{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere;line-height:1.8}.entry b{margin-right:10px}#catalogue{margin-left:auto}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand"><i class="logo"></i>CHRONOS<small>巡天控制台</small></div><div class="tools"><span><i class="dot" id="lamp"></i><span id="conn">连接本地服务</span></span><button id="log">运行日志 ↗</button></div></div></header>
+<main>
+<section class="between intro"><div><h1>盲搜工作台</h1><p class="subtitle">多巡天移动天体搜索　/　盲搜与双向追踪</p></div><div class="start"><select id="limit" aria-label="运行批次"><option value="0">整轮自动运行</option><option value="1">运行 1 组</option><option value="3">运行 3 组</option><option value="5">运行 5 组</option></select><button class="primary" id="start" disabled><i class="play"></i><span id="buttonText">启动自动盲搜</span></button></div></section>
+<div id="err" role="alert"></div>
+<div class="between" style="margin:0 0 8px;flex-wrap:wrap;gap:8px">
+<label style="display:flex;align-items:center;gap:7px"><input id="hscOnce" type="checkbox" autocomplete="off">本轮包含 HSC</label>
+<select id="hscBand" aria-label="HSC 取图方式" disabled>
+<option value="">终端自选 · 需人工操作</option>
+<option value="I" selected>钥匙串 · COSMOS 深场 · i</option><option value="R">钥匙串 · COSMOS 深场 · r</option>
+<option value="G">钥匙串 · COSMOS 深场 · g</option><option value="Z">钥匙串 · COSMOS 深场 · z</option><option value="Y">钥匙串 · COSMOS 深场 · y</option></select>
+<span class="muted">仅勾选并启动后取图。用「设置HSC账号.command」保存本机账号。</span></div>
+<div class="muted" style="margin:0 0 14px;line-height:1.6" id="hscStatus" role="status"></div>
+<div hidden id="unfinished" style="background:#fff6e4;border-radius:10px;color:#83470b;padding:12px 16px;margin:0 0 16px;font-size:13px;line-height:1.8"></div>
+<section class="stats panel"><div class="stat"><span>已处理曝光</span><b id="exposure">—</b></div><div class="stat"><span>CCD / 象限块次</span><b id="ccd">—</b></div><div class="stat"><span>已知天体匹配</span><b id="known">—</b></div><div class="stat"><span>跨夜线索</span><b id="pairs">—</b></div></section>
+<section class="panel between strat"><div><strong>自动策略</strong> <span id="split"></span></div><button class="textbtn" id="catalogue">曝光索引库 ›</button><button class="textbtn" id="sources">测速计划与数据源 ›</button></section>
+<section class="panel between strat" style="gap:12px;flex-wrap:wrap">
+<div><strong>重点追踪</strong> <span id="focusInfo"></span></div>
+<button class="textbtn" id="focusBtn">查看追踪与复筛 ›</button>
+</section>
+<div class="muted" style="margin:0 0 14px;line-height:1.7" id="roundInfo" role="status"></div>
+<section class="work">
+<div class="sky panel"><div class="between"><h2>CCD 覆盖图</h2><select id="mapDay" aria-label="选择覆盖日期"></select></div>
+<div id="map" class="map"></div><div id="zpanel" class="zpanel" hidden></div>
+<div class="skyFoot between"><strong id="mapStatus"></strong><span id="chipDetail">选择芯片查看处理详情</span></div></div>
+<div class="task panel">
+<div class="between"><h2>运行进度</h2><span class="pill" id="phase">等待启动</span></div>
+<div role="status"><div class="between taskTitle"><span id="name"></span><span id="percent"></span></div>
+<p class="muted" id="desc"></p><div class="track" role="progressbar" aria-label="当前阶段进度" aria-valuemin="0" aria-valuemax="100"><i id="bar"></i></div><div class="between"><span class="label" id="units"></span><span class="label" id="rate"></span></div></div>
+<div class="between net"><label>普通组最低速度<select id="minimum"><option value="0.5">0.5 MiB/s</option><option value="1" selected>1 MiB/s</option><option value="2">2 MiB/s</option><option value="5">5 MiB/s</option></select></label><label>高价值最低速度<select id="floor"><option value="32">32 KiB/s</option><option value="64" selected>64 KiB/s</option><option value="128">128 KiB/s</option><option value="256">256 KiB/s</option></select></label><button class="textbtn" id="probe" disabled>仅测速并预排</button></div>
+<div id="lineNote" class="muted" style="line-height:1.65;margin-top:9px" hidden></div>
+<div class="queue"><div class="between"><strong>自动队列</strong><button class="textbtn" id="queueBtn"></button></div><div id="next"></div></div>
+<div class="between held"><strong>极慢或不可用 · 高价值</strong><button id="heldBtn" class="textbtn">待确认</button></div>
+<div class="disk"><span id="free"></span><span id="storage">预留 15 GiB</span></div>
+</div></section>
+<section class="panel"><div class="resultsTop"><div class="between"><h2>候选与匹配</h2><span class="muted" id="trials"></span></div><div class="tabs" id="tabs"><button class="on" data-tab="pairs">跨夜线索</button><button data-tab="review">单夜待核</button><button data-tab="known">已知匹配</button><button data-tab="ambiguous">星表待核</button><button data-tab="static">背景待查</button></div></div>
+<div class="tableWrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<div class="bottom between"><span id="count"></span><div><button id="prev">上一页</button><button id="nextPage">下一页</button></div></div></section>
+</main>
+<dialog id="modal"><div class="between"><h2 id="heading"></h2><button class="close" aria-label="关闭" onclick="this.closest('dialog').close()">×</button></div><div id="modalBody"></div></dialog>
+<script>
+const $=id=>document.getElementById(id), fmt=x=>Number(x).toLocaleString('en-US'), total=(a,f)=>a.reduce((n,t)=>n+f(t),0);
+const esc=s=>String(s).replace(/[&<>"']/g,v=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[v]))
+const phaseNames={partial:'本轮结束 · 有失败组',blocked:'已暂停 · 等待续传',hsc:'HSC 取图',preflight:'全源测速',archive:'保存与清理',idle:'等待启动',starting:'准备中',discover:'检索档案',probing:'线路测速',slow:'本轮已结束',download:'下载中',detect:'图像处理',follow:'候选追踪',link:'轨迹搜索',catalog:'星表核验',retry:'等待重试',pausing:'正在暂停',paused:'已暂停',done:'本轮完成',failed:'需要检查',disk:'空间不足'};
+let state,summary,tab='pairs',page=0,picked=null,activeRows=[],pending=false,lastBytes=0,lastTime=0,speed=0,stamp='',busy=false;
+const day=k=>new Date((parseInt(k)-40587)*86400000).toISOString().slice(0,10);
+const fieldName=k=>state?.fieldNames?.[k.split('-').pop()]||(k.endsWith('-ztf')?'ZTF 792':'CFHT D1');
+const isZ=k=>!fieldName(k).startsWith('CFHT'), pretty=k=>fieldName(k)+' · '+day(k)+' · '+k.split('-')[1];
+function metric(id,n,unit){$(id).innerHTML=fmt(n)+'<i>'+unit+'</i>'}
+async function api(path,post){
+ const opt=post?{method:'POST',headers:{'X-Chronos':'local','Content-Type':'application/json'},body:JSON.stringify(post)}:{}
+ const res=await fetch('/api/'+path,opt); if(!res.ok)throw Error('本地服务暂时不可用'); return res.json()
+}
+function updateSummary(){
+ const b=summary.batches;
+ metric('exposure',total(b,g=>g.ids.length),'幅');metric('ccd',total(b,g=>total(g.chips,c=>c.frames)),'块次');
+ metric('known',summary.known,'个');metric('pairs',summary.pairs.length,'组');
+ $('trials').textContent='已检验 '+fmt(total(b,g=>g.tested))+' 条轨迹';
+ renderTable()
+}
+function mapView(){
+ const select=$('mapDay'),old=select.value;
+ const choices=[['all','CFHT · 各组汇总'],...summary.batches.map(g=>[g.key,pretty(g.key)])];
+ if(state.job&&state.live)choices.unshift(['current','当前任务 · '+state.job.split('-')[1]+' 波段']);
+ if(select.dataset.list!==JSON.stringify(choices)){
+  select.dataset.list=JSON.stringify(choices);select.innerHTML=choices.map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('');
+  select.value=state.live&&state.job?'current':choices.some(v=>v[0]===old)?old:'all'
+ }
+ const current=select.value==='current',batch=summary.batches.filter(g=>select.value==='all'?g.chips.length===36:g.key===select.value);
+ const n=current?state.total_files:total(batch,g=>g.ids.length);
+ const z=current?state.chips.length!==36:select.value!=='all'&&batch[0]?.chips.length!==36;
+ $('map').hidden=z;$('zpanel').hidden=!z;
+ if(z){
+  const detectors=current?state.chips.length:(batch[0]?.chips.length||1);
+  const m=current?total(state.chips,x=>x):total(batch,g=>total(g.chips,c=>c.frames));
+  const units=detectors>1?'探测器块次':'幅';
+  $('zpanel').innerHTML=esc(fieldName(current?state.job:select.value))+' · '+(detectors>1?detectors+' 块探测器':'单幅视场')+'<strong>'+m+' / '+n*detectors+'</strong>已处理'+units;
+  $('mapStatus').textContent=m+' / '+n*detectors+' '+units;$('chipDetail').textContent=detectors>1?'按探测器独立提取星源':'独立切图或象限';return
+ }
+ let done=0;
+ for(let i=0;i<36;i++){
+  const num=current?state.chips[i]:total(batch,g=>g.chips[i]?.frames||0);
+  done+=num;
+  const chip=$('c'+i),label='CCD '+String(i).padStart(2,'0')+' · '+num+' / '+n+' 幅';
+  chip.title=label;chip.setAttribute('aria-label',label);
+  chip.className='chip '+(n&&num===n?'':num?'progress':'pending')+(picked===i?' sel':'');
+  chip.style.setProperty('--progress',100*num/Math.max(1,n)+'%');
+  chip.querySelector('em').textContent=n&&num===n?'✓':num||'';
+  if(picked===i)$('chipDetail').textContent=label+(current?'':' · '+fmt(total(batch,g=>g.chips[i]?.peaks||0))+' 个源峰')
+ }
+ $('mapStatus').innerHTML='<i class="dot"></i>'+fmt(done)+' / '+fmt(36*n)+' 块次';
+ if(picked===null)$('chipDetail').textContent='探测器布局 · 点击查看 CCD'
+}
+for(let i=0;i<36;i++){
+ const b=document.createElement('button');b.id='c'+i;b.innerHTML='<span>'+String(i).padStart(2,'0')+'</span><em></em>';b.style.backgroundPosition=(i%9)*12.5+'% '+Math.floor(i/9)*100/3+'%';
+ b.onclick=()=>{picked=picked===i?null:i;mapView()};$('map').append(b)
+}
+$('mapDay').onchange=mapView;
+function queueItem(g){
+ const band=g.key.split('-')[1];
+ return '<div class="qitem"><div><i class="'+band+'">'+band+'</i><b>'+esc(g.source)+' · '+g.day+'</b></div><span class="muted">'+g.count+' 幅'+(Object.keys(g.focus||{}).length?' · '+Object.keys(g.focus).join('/'):'')+(g.deferred?' · 暂缓':g.kind==='recovery'?' · 追踪':g.kind==='blind'?' · 优先':'')+'</span></div>'
+}
+function paint(){
+ const s=state,ph=s.phase;const all=summary.batches,done=total(all,b=>b.ids.length);
+ $('conn').textContent='本地服务在线';$('lamp').style.background='#52dfae';
+ $('phase').textContent=phaseNames[ph]||ph;$('phase').className='pill '+(['partial','blocked','failed','disk','retry','slow'].includes(ph)?'warn':ph==='done'||s.live?'green':'');
+ $('buttonText').textContent=s.live?'暂停搜索':(ph==='slow'||ph==='partial')?'重新测速并启动':ph==='blocked'||ph==='paused'||ph==='failed'||ph==='disk'?'继续盲搜':'启动自动盲搜';
+ $('hscOnce').disabled=s.live||pending;
+ const h=s.hscRound||{}, leftovers=(s.unfinished||[]).filter(g=>!s.live||g.key!==s.job);
+ const band=$('hscBand');
+ if(s.live&&h.selected)band.value=h.band||'';
+ band.disabled=s.live||pending||!$('hscOnce').checked;
+ for(const opt of band.options){
+  if(!opt.value)continue;
+  const cached=(s.hscPresets||[]).includes(opt.value);
+  opt.textContent='钥匙串 · COSMOS 深场 · '+opt.value.toLowerCase()+(cached?'（已导入）':'');
+ }
+ const hint=!s.live&&$('hscOnce').checked?(band.value?((s.hscPresets||[]).includes(band.value)?'该预设已导入，会跳过重复请求':'启动后自动取图，无需终端输入，最多 350 MiB'):'启动后在终端确认天区'):'';
+ $('hscStatus').textContent=['HSC 自动队列 '+(s.hscQueued||0)+' 组',h.message?(s.live?'本轮':'上轮')+' '+h.message:'',hint].filter(Boolean).join('　·　');
+ $('unfinished').hidden=!leftovers.length;
+ const notice=s.canOpen===false&&!s.live?'暂存已达上限，优先续传已有组。':'已保留断点。慢速组暂存，其他达标组可继续。';
+ $('unfinished').textContent=notice+leftovers.map(g=>g.source+'（'+g.key+'）已存 '+g.full+'/'+g.count+' 幅'+(g.partial?'，另有 '+(g.partial/1048576).toFixed(1)+' MiB 断点':'')+(g.manual?'，等待手动确认':g.parked?'，已保留，后续重试':g.deferred?'，线路暂缓，下轮重测':'，优先续传')).join('。')+'。';
+ $('start').classList.toggle('busy',s.live);$('start').disabled=pending||ph==='pausing';$('limit').disabled=s.live;
+ $('probe').disabled=s.live||pending||!(s.queue.length||s.manual?.length);$('minimum').disabled=s.live||pending;
+ if(s.live&&s.minimum)$('minimum').value=String(s.minimum);
+ let progress=1,caption=fmt(done)+' / '+fmt(done)+' 幅',right=all.length+' 组已完成',name='本地搜索结果',desc='本地曝光已处理，启动后先测速，达标才下载。';
+ const auto=s.queue, tracking=auto.filter(g=>g.kind==='recovery').length;
+ const fg=[...auto,...s.manual].filter(g=>Object.keys(g.focus||{}).length);
+ const nf=new Set(fg.flatMap(g=>Object.values(g.focus).flat()));
+ $('focusInfo').textContent=(s.focus||[]).map(t=>t.id).join(' · ')+'　共 '+fg.length+' 组 / '+nf.size+' 幅待核查';
+ const run=s.round;
+ $('roundInfo').textContent=run?[(s.live?'本轮':'上轮')+'计划 '+run.total+' 组'+(run.limit?'，完成上限 '+run.limit+' 组':''),'完成 '+run.finished,'实测跳过 '+run.slow,'线路暂缓 '+run.deferred,'失败 '+run.failed].join('　·　'):'整轮模式会重试失败组并继续其他任务，慢速待确认组不会打断本轮。';
+ $('split').textContent='盲搜 '+(auto.length-tracking)+' 组　·　追踪 '+tracking+' 组　·　待确认 '+s.manual.length+' 组　·　已索引 '+fmt(s.inventory?.products||s.indexed)+' 条';
+ if(s.job && ph!=='done'){
+  name=pretty(s.job);desc=s.detail;
+  const n=s.total_files;
+  if(['download','retry'].includes(ph)||s.file_count<n){
+   const partial=total(Object.values(s.partial),x=>Math.min(.99,x/(s.per_file||375000000)));
+   progress=(s.file_count+partial)/Math.max(1,n);caption=s.file_count+' / '+n+' 幅 · '+(s.bytes/1048576).toFixed(0)+' MiB';
+   right=speed>0&&ph==='download'?speed.toFixed(1)+' MiB/s':'已校验 '+s.file_count+' 幅';
+   if(ph==='retry')right=Math.max(0,Math.ceil(s.retry_at-s.ts))+' 秒后重试';
+   if(ph==='download')desc='正在下载 '+(s.transfers||[]).map(e=>String(e).startsWith('ztf_')?e.slice(4,18):e).join('、')+(s.sample?' · '+s.sample:'');
+  }else if(ph==='link'||ph==='catalog'){
+   progress=ph==='catalog'?1:(s.step||0)/(s.total||1);
+   caption=ph==='catalog'?'正在核验候选':(s.step||0)+' / '+(s.total||'—')+' 对曝光';right='CCD 已处理';
+  }else{
+   const chips=total(s.chips,x=>x);progress=chips/Math.max(1,n*s.chips.length);caption=chips+' / '+n*s.chips.length+' 块次';right='已取回 '+s.file_count+' 幅'
+  }
+ }else if(ph==='hsc'){progress=0;name='Subaru HSC · 单访图像';desc=s.detail;caption='本轮单次请求';right='可暂停'}
+ else if(ph==='preflight'){progress=s.step/Math.max(1,s.total);name='启动测速 · 图像下载线路';desc=s.detail;caption=s.step+' / '+s.total+' 条';right='测完后自动编排'
+ }else if(ph==='discover'){progress=0;name='检索公开档案';desc=s.detail;caption='更新曝光索引';right='保留已有队列'}else if(ph==='starting'){progress=0;name='正在准备';desc=s.detail;caption='';right=''}
+ else if(!s.job&&s.detail){name=ph==='blocked'?'等待续传':ph==='paused'?'任务已暂停':ph==='failed'?'任务需要检查':'本轮运行记录';desc=s.detail;caption='已完成 '+done+' 幅';right='待确认 '+(s.manual||[]).length+' 组'}
+ $('heldBtn').textContent='待确认 '+s.manual.length+' 组'+(s.temporary?.length?' · 可临时放行 '+s.temporary.length+' 组':'')+' ›';
+ if(ph==='paused')desc=s.detail||'已暂停';
+ if(ph==='pausing')desc='正在保存进度，当前步骤完成后暂停。';
+ const waiting=(ph==='idle'||ph==='paused'||ph==='blocked')&&!s.job;
+ if(waiting){progress=0;caption='历史已完成 '+done+' 幅';right='自动队列 '+auto.length+' 组'}
+ const percent=Math.min(100,Math.floor(progress*100));$('name').textContent=name;$('desc').textContent=desc;$('percent').textContent=waiting?'等待启动':percent+'%';
+ $('bar').style.width=percent+'%';$('bar').parentElement.setAttribute('aria-valuenow',percent);$('bar').style.background=s.live?'#1b65e8':'#19a57b';
+ $('units').textContent=caption;$('rate').textContent=right;
+ const q=s.queue.filter(g=>!s.live||g.key!==s.job);
+ const routes=s.routeHealth||[];
+ $('lineNote').hidden=!routes.length;
+ const restricted=routes.filter(r=>r.scope==='普通任务').length;
+ $('lineNote').textContent=(s.live?'本轮':'上轮')+'有 '+restricted+' 条线路仅限高价值，'+(routes.length-restricted)+' 条线路全部暂缓。共暂缓 '+(s.deferred||0)+' 组，下次启动重测。';
+ $('queueBtn').textContent=q.filter(g=>g.kind).length+' 组高价值 · 全部 '+q.length+' 组 ›';$('next').innerHTML=q.filter(g=>!g.deferred).slice(0,3).map(queueItem).join('')||'<p class="subtitle">暂无符合当前线路条件的任务</p>';
+ $('free').textContent='可用空间 '+(s.free/1073741824).toFixed(1)+' GiB';
+ mapView()
+}
+function modal(title,html){$('heading').textContent=title;$('modalBody').innerHTML=html;$('modal').showModal()}
+$('queueBtn').onclick=()=>{const q=state.queue.filter(g=>!state.live||g.key!==state.job);modal('自动队列','<p class="muted">共 '+q.length+' 组，'+total(q,g=>g.count)+' 幅曝光。其中 '+q.filter(g=>g.kind==='recovery').length+' 组候选追踪，'+q.filter(g=>g.kind==='blind').length+' 组优先盲搜。每三次调度目标为两次独立盲搜和一次追踪，单幅也保留。一次只处理一组。两组暂存断点合计不超过 1 GiB 时，可继续处理一组。故障组另有最多 3 组、合计 4 GiB 的暂存额度。达到暂存上限后优先续传和处理本地组。整轮内最多追加 64 个追踪组，新发现的普通盲搜组留到下轮。同一下载线路连续两幅不同曝光失败后，按门槛批量暂缓。未实测的组下次启动重测，实测极慢或无法下载的高价值组单独待确认。磁盘预留 15 GiB。</p>'+q.map(g=>queueItem(g)+evidence(g)).join(''))}
+function evidence(g){
+ if(!g.reason)return '';
+ const info='<p class="muted manualInfo">'+esc(g.reason)+'</p>';
+ if(!g.candidates?.length)return info;
+ return info+'<details class="proof"><summary>'+(g.targeted?'仅定向核查':'定向核查及盲搜')+' · 查看候选与曝光</summary><p>曝光编号　'+esc(g.matched.join('、'))+'</p><p>候选轨迹　'+esc(g.candidates.join('、'))+'</p><p>预测位置可能落入视场，尚未确认。</p></details>';
+}
+function showHeld(){
+ const interrupted=new Set((state.unfinished||[]).map(g=>g.key));
+ const groups=[...state.manual,...(state.temporary||[])].sort((a,b)=>Number(interrupted.has(b.key))-Number(interrupted.has(a.key)));
+ const info='<p class="muted manualInfo">实测极慢的高价值组需单独放行。仅因整条线路暂缓的高价值组也可临时放行，下次启动会自动重测。候选追踪数据即使只有一幅也保留。其他组须同时满足同夜至少 12 幅、跨度至少 90 分钟、深场中位曝光至少 300 秒，并有相邻夜同天区观测。降低高价值门槛后，实测速度达标的组将在启动时重新测速。切换网络后可按组确认。</p>';
+ const rows=groups.map(g=>'<div class="manualItem"><div class="between"><strong>'+(interrupted.has(g.key)?'有断点 · '+esc(g.source)+' · '+esc(g.key)+' · ':'')+esc(pretty(g.key))+'</strong><button class="textbtn" data-review="'+esc(g.key)+'" '+(state.live||(state.canOpen===false&&!interrupted.has(g.key))?'disabled':'')+'>'+(state.canOpen===false&&!interrupted.has(g.key)?'请先处理断点':'查看并确认 ›')+'</button></div>'+evidence(g)+'<p class="muted">'+esc(g.speed)+' · '+esc(g.time.slice(0,16).replace('T',' '))+'</p><p class="muted">剩余 '+g.remaining+' 幅 · 约 '+(g.size/1073741824).toFixed(2)+' GiB</p></div>').join('');
+ modal('手动确认 · 高价值数据 · '+groups.length+' 组',info+(rows||'<p class="manualItem">暂时没有待确认的数据。</p>')+(state.live?'<p class="muted">请先暂停正在运行的任务。</p>':''))
+}
+$('heldBtn').onclick=showHeld;
+$('modalBody').addEventListener('click',async e=>{
+ const target=e.target.dataset;
+ if(target.cancel){showHeld();return}
+ const g=[...state.manual,...(state.temporary||[])].find(item=>item.key===(target.review||target.confirm));
+ if(!g||state.live||pending)return;
+ if(target.review){
+  modal('确认单组下载','<h3>'+esc(pretty(g.key))+'</h3><p class="manualInfo">剩余 '+g.remaining+' 幅，预计约 '+(g.size/1073741824).toFixed(2)+' GiB。请确认已切换到合适的网络。本次将忽略最低速度，只下载并搜索这一组。暂停后需重新确认，其他组不受影响。</p><div class="actions"><button class="textbtn" data-cancel="yes">返回</button><button class="primary" data-confirm="'+esc(g.key)+'">确认下载并处理</button></div>');
+ }else if(target.confirm){
+  pending=true;$('modal').close();paint();await refresh('manual',g.key);pending=false;if(state&&!$('err').textContent)paint();
+ }
+});
+$('catalogue').onclick=()=>{
+ const d=state.inventory||{};
+ modal('本地曝光索引库','<p class="manualInfo">档案及本地记录 '+fmt(d.products||0)+' 条 · 旧轮次文件 '+fmt(d.local||0)+' 个 · 已排除重复核查 '+fmt(d.duplicates||0)+' 项</p><p class="muted">候选与天区分块共 '+fmt(d.tiles||0)+' 项，其中已查目录 '+fmt((d.tiles||0)-(d.pending||0)-(d.excluded||0))+' 项，按观测时段与历史指向排除 '+fmt(d.excluded||0)+' 项，待查 '+fmt(d.pending||0)+' 项。多个候选可共用一次查询。</p><p class="manualInfo">单组处理后保留星源、结果和候选切图，已释放 '+((d.freed||0)/1073741824).toFixed(2)+' GiB。受保护原图 '+(d.protected||0)+' 幅。</p><p class="muted">按坐标和日期查询已收录的曝光。示例为 ZTF 792 天区中心，查询不联网。</p><form id="findForm" class="lookup"><label>赤经（度）<input name="ra" type="number" step="any" required min="0" max="359.99999999" value="218.67"></label><label>赤纬（度）<input name="dec" type="number" step="any" min="-90" max="90" required value="52.41"></label><label>日期（UTC）<input name="day" type="date" required value="2018-04-25"></label><label>前后天数<input name="span" type="number" required min="0" max="366" value="0"></label><button class="primary" type="submit">查询本地曝光</button></form><div id="found"></div>');
+ $('findForm').onsubmit=async ev=>{
+  ev.preventDefault();const dest=$('found');dest.textContent='正在查询…';
+  try{
+   const q=await api('lookup?'+new URLSearchParams(new FormData(ev.target)));
+   dest.innerHTML='<strong>匹配 '+q.total+' 条记录</strong><p class="muted">最多展示 100 条。同一曝光可包含多个切图。覆盖范围可能为估计值，需核对有效像素。</p>'+q.items.map(r=>'<div class="entry"><b>'+esc(r.survey)+'</b>'+esc(r.obs)+'<br>'+esc(r.utc)+' UTC · '+esc(r.band||'未知波段')+' · '+r.sec+' 秒'+(r.lim?' · 约 '+Number(r.lim).toFixed(1)+' 等':'')+'<br><span class="muted">'+(r.local?'本地文件':'档案记录')+(r.done?' · 已处理':r.verified?' · 已核查':'')+(r.approx?' · 指向估计':'')+' '+r.targets.map(a=>esc(a[0])+' '+({masked:'无有效像素',measured:'已测量',partial:'局部核查',possible:'预测覆盖',positional_lead:'位置线索',no_nearby_peak:'未见邻近峰'}[a[1]]||esc(a[1]))).join('、')+'</span></div>').join('')
+  }catch{dest.textContent='查询失败，请检查坐标和日期。'}
+ }
+};
+$('focusBtn').onclick=()=>{
+ const groups=[...state.queue,...state.manual];
+ const sc=summary.screening||{};
+ const top='<p class="manualInfo">跨夜复筛找回 '+(sc.rescued||0)+' 条 · 背景待查 '+(sc.static||0)+' 条。高污染轨迹停止自动外推，保留在「背景待查」。图像按曝光共用，覆盖仍需实际测量。</p>';
+ const blocks=(state.focus||[]).map(t=>{
+  const links=groups.filter(g=>g.focus?.[t.id]?.length).sort((a,b)=>b.day.localeCompare(a.day));
+  const entries=links.map(g=>{
+   const status=g.key===state.job&&state.live?'运行中':state.manual.includes(g)?'待确认':g.deferred?(state.live?'本轮暂缓':'启动重测'):'自动队列';
+   return '<p class="entry"><b>'+esc(pretty(g.key))+'</b>　'+status+'<br>'+esc(g.focus[t.id].join('、'))+'</p>'
+  }).join('');
+  return '<h3>'+esc(t.id)+'　'+(t.stable?'待跨夜验证':'轨道约束弱')+'</h3><p class="muted">'+esc(t.parents.join(' / '))+'<br>初始 '+t.points+' 点 · RMS '+t.rms+'″ · 后续延伸 '+t.generation+' 次</p>'+(entries||'<p>未匹配到新的待核查曝光，保留天区检索。</p>')
+ }).join('');
+ modal('重点追踪与复筛',top+blocks)
+};
+$('sources').onclick=()=>{
+ const names=new Map();
+ for(const g of [...state.queue,...state.manual]){
+  const row=names.get(g.source)||[0,0,0];row[g.kind==='recovery'?1:0]++;row[2]+=g.count;names.set(g.source,row)
+ }
+ const list=[...names].sort((a,b)=>b[1][2]-a[1][2]).map(([n,v])=>'<div class="between"><strong>'+esc(n)+'</strong><span>盲搜 '+v[0]+' · 追踪 '+v[1]+' · '+fmt(v[2])+' 幅</span></div>').join('');
+ const arcs=(state.extensions||[]).map(t=>'<div class="between"><strong>'+esc(t.id)+'</strong><span>第 '+t.round+' 轮 · 新增 '+t.hits+' 次 · RMS '+t.rms+'″</span></div>').join('');
+ const routes=(state.routeHealth||[]).map(r=>'<p class="entry"><b>'+esc(r.domain)+'</b><br>'+esc(r.reason)+' · 暂缓'+esc(r.scope)+'</p>').join('');
+ const routing='<h3>线路批量跳过</h3><p class="manualInfo">同一数据产品和下载线路连续两幅不同曝光不达标，就暂停该档任务至本轮结束。普通组太慢时，高价值组仍可按较低门槛尝试。备用镜像和本地数据照常使用。下次启动重新测速。</p>'+routes;
+ const p=state.benchmark||{},levels={empty:'无可测样本',normal:'普通及高价值',priority:'仅高价值',slow:'速度过低',offline:'取样失败',retry:'逐组复测'};
+ const extras=state.expanded||[];
+ const rows=extras.map(r=>{
+  const measured=(p.lines||[]).filter(line=>line.name===r.name&&line.attempts);
+  const speed=measured.length?Math.max(...measured.map(line=>line.speed||0)):null;
+  const mode=!r.records?'待检索':r.screening===r.records?'仅筛查':r.screening?'含合成图':r.name==='SDSS DR17 Wide'?'五波段短弧':'单次曝光';
+  return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(r.records)+'</td><td>'+fmt(r.groups)+'</td><td>'+mode+'</td><td>'+(speed===null?(r.records?'待测速':'无样本'):speed?Math.round(speed/1024)+' KiB/s':'取样失败')+'</td></tr>'
+ }).join('');
+ const additions=!extras.length?'':'<h3>扩展档案 · 本地目录</h3><div class="tableWrap"><table><thead><tr><th>数据产品</th><th>记录</th><th>同夜组</th><th>用途</th><th>最近测速</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted manualInfo">同夜组按时间、天区和曝光数筛选，包含已完成组。零组仍可匹配候选体。新来源在下轮启动时测速。</p>';
+ const results=(p.lines||[]).map(r=>{
+   if(r.name==='Subaru HSC'){
+    const h=state.hscImport||{};
+    const auth=h.authenticated===true?'最近一次取图认证通过':h.authenticated===false?'认证未通过（401）':h.phase==='request'?'正在请求认证':h.phase==='finished'?'本地文件导入':h.rejected>0?'旧版已收到文件，未单独记录认证状态':'未验证';
+    const stage=h.phase==='reading'?' · 接收校验中':h.phase==='failed'?' · 导入中断':'';
+    const counts=h.accepted==null?'':' · 新入库 '+h.accepted+' 幅 · 重复 '+(h.duplicates||0)+' 幅 · 排除 '+h.rejected+' 幅';
+    const status=h.time?'<p>'+esc(h.time.slice(0,19).replace('T',' '))+' · '+auth+stage+counts+'</p><p class="muted">'+esc(Object.keys(h.reasons||{}).join('、'))+'</p>':'';
+    return '<div class="manualItem"><strong>Subaru HSC · HSC-SSP PDR3</strong>'+status+'<p class="muted">官方接口需登录 · 已导入 '+(r.local||0)+' 次单访，'+(r.groups||0)+' 组待处理。如需新图，请勾选「本轮包含 HSC」再点击启动。单独打开终端脚本不会取图。已导入原图不重复测速。</p></div>';
+   }
+   const rate=r.speed?(r.speed>=1048576?(r.speed/1048576).toFixed(2)+' MiB/s':Math.round(r.speed/1024)+' KiB/s'):'';
+   const plan=r.groups==null?'':r.groups?' · 可排 '+r.ready+' / '+r.groups+' 组':' · 暂无成组任务';
+   return '<div class="manualItem"><div class="between"><strong>'+esc(r.name)+(r.surveys?.length?' · '+esc(r.surveys.join(' / ')):'')+'</strong><span>'+rate+'　'+(levels[r.status]||'待测速')+'</span></div><div class="muted">'+esc(r.host||'尚无对应目录样本')+' · '+fmt(r.count)+' 次曝光'+plan+'</div>'+(r.errors?.length?'<div class="muted">'+esc(r.errors[0])+'</div>':'')+'</div>'
+ }).join('');
+ const head=p.time?'<p class="manualInfo">'+esc(p.time.slice(0,19).replace('T',' '))+'　普通 ≥ '+p.normal+' MiB/s · 高价值 ≥ '+Math.round(p.floor*1024)+' KiB/s</p>':'';
+ const banner=p.total==null?'':('<h3>最近一次预排可执行 '+p.available+' / '+p.total+' 组</h3>');
+ const local=Object.entries(state.inventory?.localSources||{}).map(([n,v])=>esc(n)+' '+v+' 幅').join(' · ');
+ const bench='<div id="benchView">'+additions+banner+head+'<p class="manualInfo">每次启动用真实图像抽测，低速或失败时换一幅复测。SDSS 广域与 Stripe 82 使用五波段短弧搜索。WIRCam 只采用单层曝光。ESO 短时叠加产品和 2MASS 合成图仅作待核线索。按数据产品和镜像分别判断，同源各线路显示该产品合计可排组数。实际传输继续监测。WISE 与 NEOWISE-R 的盲搜线索需单独核验。</p>'+results+'<h3>已归档的本地数据</h3><p class="manualInfo">'+local+'。仅本地归档的来源无需网络测速。</p></div>';
+ modal('测速计划与数据源',bench+routing+'<p class="manualInfo">两条队列均有可执行任务时，按盲搜、追踪、盲搜轮转。独立盲搜优先选择高价值观测。低速时先试其他线路，高价值组使用独立的低速门槛，极慢或无法下载的组等待手动确认。</p><h3>未完成任务（含待确认）</h3><div class="planlist">'+list+'</div><h3>多夜联合拟合 · 待核实</h3><div class="planlist">'+(arcs||'暂无通过多帧检验的新观测。')+'</div><p class="muted">目录覆盖与模型匹配不代表已检出天体。试算轨迹保留原始测量，检验通过后再扩大前后夜检索范围。</p>')
+};
+$('log').onclick=async()=>{const lines=await api('log');const errors=Object.entries(state.errors||{}).map(([k,v])=>'<p class="entry">'+esc(k)+' · '+esc(typeof v==='string'?v:JSON.stringify(v))+'</p>').join('');modal('运行日志',(errors?'<h3>本轮失败组</h3>'+errors:'')+'<pre>'+esc(lines.join('\n')||'尚未启动自动下载')+'</pre>')}
+function renderTable(){
+ const rows=summary.rows;
+ activeRows=tab==='pairs'?summary.pairs.map(p=>({...rows.find(r=>r.id===p.first),pair:p})):rows.filter(r=>tab==='static'?r.screening==='static':r.screening!=='static'&&r.status===tab&&!(tab==='review'&&r.partner));
+ let names=tab==='pairs'?['观测日期（UTC）','位置偏差','速度差','两夜命中','状态','']:['批次与编号','赤经 / 赤纬 (°)','速度 (″/h)','命中','残差 (″)',''];
+ $('thead').innerHTML='<tr>'+names.map(n=>'<th>'+n+'</th>').join('')+'</tr>';
+ $('tbody').innerHTML=activeRows.slice(page*8,page*8+8).map((r,i)=>{
+  let cells;
+  if(r.pair){const s=rows.find(t=>t.id===r.partner);const target=(summary.focus||[]).find(t=>t.parents.includes(r.id));cells=[day(r.id)+' → '+day(s.id),r.pair.offset_as+'″',r.pair.delta_rate+'″/h',r.hits+' + '+s.hits+' 帧','<span class="pairtag">'+(target?esc(target.id)+' · ':'')+(r.pair.kind==='rescued'?'复筛找回':'待核实')+'</span>']}
+  else cells=[(tab==='known'?esc(r.nearest)+' · ':'')+r.id,r.ra.toFixed(5)+' / '+r.dec.toFixed(5),Math.hypot(r.east,r.north).toFixed(2),r.hits,r.rms_as];
+  return '<tr data-index="'+(i+page*8)+'">'+cells.map(v=>'<td>'+v+'</td>').join('')+'<td><button class="textbtn">查看 ›</button></td></tr>'
+ }).join('')||'<tr><td colspan="6">暂无记录</td></tr>';
+ $('count').textContent='共 '+activeRows.length+(tab==='pairs'?' 组':' 条')+'　·　第 '+(page+1)+' / '+Math.max(1,Math.ceil(activeRows.length/8))+' 页';
+ $('prev').disabled=!page;$('nextPage').disabled=(page+1)*8>=activeRows.length;
+}
+$('tabs').onclick=e=>{if(!e.target.dataset.tab)return;tab=e.target.dataset.tab;page=0;for(const b of $('tabs').children)b.classList.toggle('on',b===e.target);renderTable()}
+$('prev').onclick=()=>{page--;renderTable()};$('nextPage').onclick=()=>{page++;renderTable()};
+function details(r){
+ return (r.screening==='static'?'<p class="warnmsg">不同夜反复出现同位置星源，已暂停自动追踪。仍保留原测量。</p>':r.screening==='rescued'?'<p class="warnmsg">原分类 '+esc(r.original_status)+'，跨夜复筛找回，需继续验证。</p>':'')+'<h3>'+esc(r.id)+'　'+day(r.id)+'</h3>'+(r.short_scan?'<p class="warnmsg">SDSS 五波段短弧 · 需跨夜观测验证</p>':'')+'<p class="mono">RA '+r.ra.toFixed(6)+'°　Dec '+r.dec.toFixed(6)+'°　MJD '+r.ref_mjd.toFixed(5)+'</p><p>东向 '+r.east.toFixed(2)+'″/h　北向 '+r.north.toFixed(2)+'″/h　残差 '+r.rms_as+'″</p><p>最近星表条目 '+esc(r.nearest)+(r.distance_as==null?'':'，相距 '+r.distance_as+'″')+'</p><div class="tableWrap"><table><tr><th>曝光</th><th>CCD</th><th>RA (°)</th><th>Dec (°)</th><th>响应</th></tr>'+r.observations.map(o=>'<tr><td>'+o.exposure+'</td><td>'+(String(o.exposure).startsWith('ztf_')?'01 / Q1':o.ccd)+'</td><td>'+o.ra.toFixed(6)+'</td><td>'+o.dec.toFixed(6)+'</td><td>'+o.response+'</td></tr>').join('')+'</table></div>'
+}
+$('tbody').onclick=e=>{const tr=e.target.closest('tr[data-index]');if(!tr)return;const r=activeRows[+tr.dataset.index];modal(r.pair?'跨夜线索':'轨迹详情',(r.pair?'<p class="warnmsg">按两夜平均角速度外推，位置相差 '+r.pair.offset_as+'″。仍需核对星历与轨道。</p>':'')+details(r)+(r.pair?details(summary.rows.find(t=>t.id===r.partner)):''))}
+async function refresh(action,selected=''){
+ if(busy&&!action)return;busy=true;const request=++serial;
+ try{
+  const s=await api(action||'status',action?{selected,hscBand:$('hscBand').value,hsc:action==='start'&&$('hscOnce').checked,limit:+$('limit').value,floor:+$('floor').value,minimum:+$('minimum').value}:null);
+  if(request!==serial)return;
+  if(s.live&&s.hscRound?.selected)$('hscOnce').checked=true;
+  if(!s.live&&(state?.live||action==='start')&&s.hscRound?.selected)$('hscOnce').checked=false;
+  if((!state||s.live)&&s.floor)$('floor').value=String(s.floor);$('floor').disabled=s.live||pending;
+  if(!state&&s.minimum&&!action){try{if(!localStorage.getItem('chronos.minimum'))$('minimum').value=String(s.minimum)}catch{}}
+  if(s.revision!==stamp){summary=await api('summary');stamp=s.revision;summary.focus=s.focus;updateSummary()}
+  if(s.ts>lastTime){speed=s.job===state?.job&&s.bytes>=lastBytes?(s.bytes-lastBytes)/(s.ts-lastTime)/1048576:0;lastTime=s.ts;lastBytes=s.bytes}
+  const wasLive=state?.live;state=s;$('err').textContent='';paint();
+  if($('modal').open&&$('benchView')&&(s.live||wasLive)){const y=$('modal').scrollTop;$('sources').onclick();$('modal').scrollTop=y}
+ }catch(e){$('err').textContent='连接中断，请重新打开工作区中的「启动巡天.command」。';$('conn').textContent='连接断开';$('lamp').style.background='#faaf56';$('start').disabled=true}
+ finally{busy=false}
+}
+let serial=0;
+try{const saved=localStorage.getItem('chronos.minimum');if(['0.5','1','2','5'].includes(saved))$('minimum').value=saved}catch{}
+$('minimum').onchange=()=>{try{localStorage.setItem('chronos.minimum',$('minimum').value)}catch{}};
+$('hscBand').onchange=$('hscOnce').onchange=()=>{if(state)paint()};
+$('probe').onclick=async()=>{if(pending||!state||state.live)return;pending=true;$('probe').disabled=true;$('start').disabled=true;await refresh('probe');pending=false;if(state&&!$('err').textContent)paint()};
+$('start').onclick=async()=>{if(pending||!state)return;pending=true;$('start').disabled=true;await refresh(state.live?'pause':'start');pending=false;if(state&&!$('err').textContent)paint()}
+refresh();setInterval(()=>refresh(),1800);
+</script>
+</body></html>

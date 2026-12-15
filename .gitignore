@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.env*
+.venv/
+work/
+outputs/Chronos-M/*
+!outputs/Chronos-M/*.py
+!outputs/Chronos-M/*.cpp
+!outputs/Chronos-M/index.html
+!outputs/Chronos-M/seeds/
+outputs/Chronos-M/seeds/*
+!outputs/Chronos-M/seeds/ztf792-c01-q1.json
+*.fits*
+*.npz
+*.sqlite*
+*.log
